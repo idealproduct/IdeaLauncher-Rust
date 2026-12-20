@@ -40,7 +40,12 @@
     ],
     "shortDescription": "Minecraft launcher",
     "longDescription": "IdeaLauncher: multi-instance Minecraft launcher with Forge, Fabric, NeoForge and CurseForge/Modrinth modpack support.",
-    "createUpdaterArtifacts": true
+    "createUpdaterArtifacts": true,
+    "windows": {
+      "nsis": {
+        "installerHooks": "./windows/installer-hooks.nsh"
+      }
+    }
   },
   "plugins": {
     "updater": {
