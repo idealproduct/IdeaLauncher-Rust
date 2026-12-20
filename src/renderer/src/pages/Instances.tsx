@@ -1,6 +1,6 @@
 import InstanceImage from "../components/InstanceImage";
 import { openLogs } from "../components/LogWindow";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   ArrowLeftOutlined,
   DeleteOutlined,
@@ -356,45 +356,92 @@ export default function Instances(): React.JSX.Element {
     setDeletingGroup(null);
   };
 
-  const groupMenu = (instance: Instance) => ({
-    items: [
-      ...groups.map((g) => ({
-        key: `g:${g.name}`,
-        label: g.name,
-        disabled: instance.group === g.name,
-      })),
-      ...(groups.length > 0 ? [{ type: "divider" as const }] : []),
-      { key: "none", label: "移出分組", disabled: !instance.group },
-      { key: "new", label: "新增分組…" },
-    ],
-    onClick: ({
-      key,
-      domEvent,
-    }: {
-      key: string;
-      domEvent: React.SyntheticEvent;
-    }) => {
-      domEvent.stopPropagation();
-      if (key === "new") openGroupDialog({ mode: "create", instanceId: instance.id });
-      else if (key === "none") void moveToGroup(instance.id, undefined);
-      else void moveToGroup(instance.id, key.slice(2));
-    },
-  });
+  // A single click waits briefly so a double click can launch instead.
+  const CLICK_DELAY_MS = 350;
+  const clickTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(clickTimer.current), []);
+
+  const handleCardClick = (instance: Instance): void => {
+    window.clearTimeout(clickTimer.current);
+    clickTimer.current = window.setTimeout(() => {
+      clickTimer.current = undefined;
+      openInstanceSettings(instance);
+    }, CLICK_DELAY_MS);
+  };
+
+  const handleCardDoubleClick = (instance: Instance): void => {
+    window.clearTimeout(clickTimer.current);
+    clickTimer.current = undefined;
+    const state = processStates[instance.id];
+    if (isProcessActive(state)) {
+      message.info(`「${instance.name}」已經在執行中`);
+      return;
+    }
+    if (pendingLaunches.includes(instance.id) || processesLoading || processesError)
+      return;
+    void handleLaunch(instance.id);
+  };
+
+  const cardMenu = (instance: Instance) => {
+    const active = isProcessActive(processStates[instance.id]);
+    return {
+      items: [
+        active
+          ? { key: "stop", label: "強制停止", danger: true }
+          : { key: "launch", label: "啟動遊戲" },
+        { key: "open", label: "開啟設定" },
+        { type: "divider" as const },
+        {
+          key: "move",
+          label: "移動到分組",
+          children: [
+            ...groups.map((g) => ({
+              key: `g:${g.name}`,
+              label: g.name,
+              disabled: instance.group === g.name,
+            })),
+            ...(groups.length > 0 ? [{ type: "divider" as const }] : []),
+            { key: "none", label: "移出分組", disabled: !instance.group },
+            { key: "new", label: "新增分組…" },
+          ],
+        },
+      ],
+      onClick: ({
+        key,
+        domEvent,
+      }: {
+        key: string;
+        domEvent: React.SyntheticEvent;
+      }) => {
+        domEvent.stopPropagation();
+        if (key === "launch") void handleLaunch(instance.id);
+        else if (key === "stop") void handleStop(instance.id);
+        else if (key === "open") openInstanceSettings(instance);
+        else if (key === "new")
+          openGroupDialog({ mode: "create", instanceId: instance.id });
+        else if (key === "none") void moveToGroup(instance.id, undefined);
+        else if (key.startsWith("g:")) void moveToGroup(instance.id, key.slice(2));
+      },
+    };
+  };
 
   const renderCard = (instance: Instance): React.JSX.Element => (
+    <Dropdown key={instance.id} menu={cardMenu(instance)} trigger={["contextMenu"]}>
       <article
-        key={instance.id}
         draggable
         onDragStart={(event) => {
           event.dataTransfer.setData("text/x-instance-id", instance.id);
           event.dataTransfer.effectAllowed = "move";
         }}
-        className="instance-card group relative flex cursor-pointer flex-col justify-between overflow-hidden rounded-xl border border-slate-800 bg-slate-800/50 p-3 transition-all duration-300 hover:-translate-y-0.5 hover:border-slate-700 hover:shadow-lg hover:shadow-indigo-500/10"
-        title={`${instance.name}\nMinecraft ${instance.minecraftVersion} · ${instance.loader}`}
-        onClick={() => openInstanceSettings(instance)}
+        className="instance-card group relative flex cursor-pointer select-none flex-col overflow-hidden rounded-xl border border-slate-800 bg-slate-800/50 p-3 transition-all duration-300 hover:-translate-y-0.5 hover:border-slate-700 hover:shadow-lg hover:shadow-indigo-500/10"
+        title={`${instance.name}\nMinecraft ${instance.minecraftVersion} · ${instance.loader}\n點一下開啟設定，點兩下啟動遊戲，右鍵更多選項`}
+        onClick={() => handleCardClick(instance)}
+        onDoubleClick={() => handleCardDoubleClick(instance)}
         onKeyDown={(event) => {
-          if (event.key === "Enter" || event.key === " ")
-            openInstanceSettings(instance);
+          if (event.key === "Enter") {
+            if (event.ctrlKey) void handleLaunch(instance.id);
+            else openInstanceSettings(instance);
+          }
         }}
         role="button"
         tabIndex={0}
@@ -403,37 +450,26 @@ export default function Instances(): React.JSX.Element {
           <div className="instance-card-icon flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-600/20 text-indigo-400 transition-colors group-hover:bg-indigo-600 group-hover:text-white">
             <InstanceImage icon={instance.icon} name={instance.name} />
           </div>
-          {processStates[instance.id] && (
-            <ProcessStatus state={processStates[instance.id]} />
+          {pendingLaunches.includes(instance.id) &&
+          !isProcessActive(processStates[instance.id]) ? (
+            <ProcessStatus
+              state={{
+                instanceId: instance.id,
+                status: "starting",
+                startedAt: "",
+              }}
+            />
+          ) : (
+            processStates[instance.id] && (
+              <ProcessStatus state={processStates[instance.id]} />
+            )
           )}
         </div>
         <h2 className="mt-2 truncate text-sm font-semibold text-white">
           {instance.name}
         </h2>
-        <div className="mt-3 flex items-center justify-between gap-1">
-          <div
-            onClick={(event) => event.stopPropagation()}
-            onKeyDown={(event) => event.stopPropagation()}
-          >
-            <Dropdown menu={groupMenu(instance)} trigger={["click"]}>
-              <Button
-                type="text"
-                size="small"
-                icon={<FolderOutlined />}
-                title={`分組：${instance.group ?? "未分組"}（點擊移動）`}
-                aria-label="移動到分組"
-                className="instance-group-button"
-              />
-            </Dropdown>
-          </div>
-          <div
-            onClick={(event) => event.stopPropagation()}
-            onKeyDown={(event) => event.stopPropagation()}
-          >
-            {processControls(instance.id, "small")}
-          </div>
-        </div>
       </article>
+    </Dropdown>
   );
 
   const handleSaveSettings = async (): Promise<void> => {

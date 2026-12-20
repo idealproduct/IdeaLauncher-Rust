@@ -209,7 +209,6 @@ html, body, #root { width: 100%; height: 100%; overflow: hidden; }
 .instance-group-tools { display: flex; gap: 4px; opacity: .75; transition: opacity .15s; }
 .instance-group-header:hover .instance-group-tools, .instance-group-tools:focus-within { opacity: 1; }
 .instance-group-empty { margin: 0 8px 8px; color: #9fb6c1; font-size: 13px; }
-.instance-group-button { color: #9fb6c1; }
 .instance-card-icon .instance-image { width: 40px; height: 40px; }
 .instance-grid article[draggable="true"] { cursor: grab; }
 
