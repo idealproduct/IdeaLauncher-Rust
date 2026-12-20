@@ -41,9 +41,6 @@ pub struct LocalContent {
     pub project_id: Option<u64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub file_id: Option<u64>,
-    /// Traditional Chinese name, filled in by the localization layer.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub zh_name: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq)]
@@ -272,7 +269,6 @@ pub fn list(root: &Path) -> Result<Vec<LocalContent>> {
                 icon: metadata.icon,
                 project_id: record.map(|r| r.project_id),
                 file_id: record.map(|r| r.file_id),
-                zh_name: None,
             });
         }
     }

@@ -20,9 +20,6 @@ import {
 } from "@ant-design/icons";
 import InstanceImage from "./InstanceImage";
 import { useDownloads } from "../hooks/useDownloads";
-import { useL10nSettings } from "../hooks/useLocalization";
-import ChineseNameEditor from "./ChineseNameEditor";
-import "../assets/l10n.css";
 import {
   contentFolders,
   contentLabels,
@@ -98,17 +95,10 @@ export default function ContentManager({
     if (item.kind !== kind) return false;
     const needle = query.trim().toLowerCase();
     if (!needle) return true;
-    return [item.name, item.zhName, item.fileName, item.description]
+    return [item.name, item.fileName, item.description]
       .filter(Boolean)
       .some((value) => value!.toLowerCase().includes(needle));
   });
-
-  const l10n = useL10nSettings();
-  const showZh = l10n?.showChineseNames ?? true;
-  const renameItem = (path: string, zhName?: string): void =>
-    setItems((list) =>
-      list.map((item) => (item.path === path ? { ...item, zhName } : item)),
-    );
 
   const toggle = async (
     item: LocalContent,
@@ -303,21 +293,7 @@ export default function ContentManager({
                   </span>
                   <div className="content-row-text">
                     <strong title={item.description}>
-                      {showZh && item.zhName
-                        ? item.zhName
-                        : (item.name ?? item.fileName)}
-                      {showZh && item.zhName && (
-                        <span className="local-content-zh-name">
-                          {item.name ?? item.fileName}
-                        </span>
-                      )}
-                      {item.name && (
-                        <ChineseNameEditor
-                          name={item.name}
-                          zhName={item.zhName}
-                          onChange={(zhName) => renameItem(item.path, zhName)}
-                        />
-                      )}
+                      {item.name ?? item.fileName}
                     </strong>
                     <span>
                       {item.name ? item.fileName : (item.description ?? "")}

@@ -36,9 +36,6 @@ import {
   type InstanceSummary,
 } from "../../../shared/launcher";
 import { useProcessStates } from "../hooks/useProcessStates";
-import { useL10nSettings } from "../hooks/useLocalization";
-import ChineseNameEditor from "../components/ChineseNameEditor";
-import "../assets/l10n.css";
 
 const errorText = (error: unknown): string =>
   error instanceof Error
@@ -81,16 +78,6 @@ export default function Discover(): React.JSX.Element {
     loading: processesLoading,
     error: processesError,
   } = useProcessStates();
-  const l10n = useL10nSettings();
-  const showZh = l10n?.showChineseNames ?? true;
-  const titleOf = (project: ContentProject): string =>
-    showZh && project.zhName ? project.zhName : project.name;
-  const renameProject = (id: number, zhName?: string): void => {
-    setProjects((list) =>
-      list.map((p) => (p.id === id ? { ...p, zhName } : p)),
-    );
-    setSelectedProject((p) => (p && p.id === id ? { ...p, zhName } : p));
-  };
   const busy = installing;
   const selectedFile = files.find((file) => file.id === fileId);
   const compatible =
@@ -170,7 +157,7 @@ export default function Discover(): React.JSX.Element {
   ): Promise<void> => {
     const sequence = ++filesSequence.current;
     setSelectedProject(project);
-    setPackName(titleOf(project));
+    setPackName(project.name);
     setFilesLoading(true);
     setFilesError("");
     setFilePage(nextPage);
@@ -296,7 +283,7 @@ export default function Discover(): React.JSX.Element {
         <Input
           aria-label="搜尋內容"
           prefix={<SearchOutlined />}
-          placeholder={`搜尋 CurseForge ${contentLabels[kind]}，可用中文名稱…`}
+          placeholder={`搜尋 CurseForge ${contentLabels[kind]}…`}
           maxLength={200}
           value={query}
           onChange={(event) => setQuery(event.target.value)}
@@ -371,12 +358,8 @@ export default function Discover(): React.JSX.Element {
                     <AppstoreOutlined className="content-project-fallback" />
                   )}
                   <div>
-                    <h2 title={project.name}>{titleOf(project)}</h2>
-                    <p>
-                      {showZh && project.zhName
-                        ? `${project.name} · ${project.authors.join(", ")}`
-                        : project.authors.join(", ")}
-                    </p>
+                    <h2>{project.name}</h2>
+                    <p>{project.authors.join(", ")}</p>
                   </div>
                 </div>
                 <p className="content-summary">{project.summary}</p>
@@ -415,27 +398,7 @@ export default function Discover(): React.JSX.Element {
       )}
 
       <Modal
-        title={
-          selectedProject ? (
-            <span className="content-modal-title">
-              {titleOf(selectedProject)}
-              {showZh && selectedProject.zhName && (
-                <span className="content-modal-subtitle">
-                  {selectedProject.name}
-                </span>
-              )}
-              <ChineseNameEditor
-                key={selectedProject.id}
-                slug={selectedProject.slug}
-                name={selectedProject.name}
-                zhName={selectedProject.zhName}
-                onChange={(zhName) => renameProject(selectedProject.id, zhName)}
-              />
-            </span>
-          ) : (
-            "選擇版本"
-          )
-        }
+        title={selectedProject?.name ?? "選擇版本"}
         open={!!selectedProject}
         width={700}
         onCancel={() => {

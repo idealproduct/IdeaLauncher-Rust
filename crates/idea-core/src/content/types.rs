@@ -43,12 +43,6 @@ impl ContentKind {
 pub struct ContentProject {
     pub id: u64,
     pub name: String,
-    /// CurseForge slug (stable key for the Chinese name table).
-    #[serde(default)]
-    pub slug: String,
-    /// Traditional Chinese name, when known.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub zh_name: Option<String>,
     pub summary: String,
     pub kind: ContentKind,
     pub authors: Vec<String>,

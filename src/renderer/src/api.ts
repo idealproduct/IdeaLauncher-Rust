@@ -102,10 +102,6 @@ const api: Window["api"] = {
 
   enqueuePack: (payload) => call("content_enqueue_pack", { payload }),
   getContentConfiguration: () => call("content_configured"),
-  getL10nSettings: () => call("l10n_settings"),
-  saveL10nSettings: (settings) => call("l10n_save_settings", { settings }),
-  setChineseName: (entry) => call("l10n_set_name", { entry }),
-  getCustomChineseNames: () => call("l10n_custom_names"),
   searchContent: (query) => call("content_search", { query }),
   getContentFiles: (payload) => call("content_files", { payload }),
   openContentProject: (projectId) =>

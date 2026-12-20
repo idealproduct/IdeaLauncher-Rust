@@ -663,10 +663,6 @@ impl ContentService {
         self.client.search(&query).await
     }
 
-    pub async fn find_named(&self, base: &ContentSearch, slug: &str, en: &str) -> Result<Option<ContentProject>> {
-        self.client.find_named(base, slug, en).await
-    }
-
     pub async fn files(
         &self,
         project_id: u64,

@@ -71,8 +71,6 @@ struct RawProject {
     class_id: Option<u32>,
     name: String,
     #[serde(default)]
-    slug: String,
-    #[serde(default)]
     summary: String,
     #[serde(default)]
     authors: Vec<RawAuthor>,
@@ -149,8 +147,6 @@ impl CurseForgeClient {
         Ok(ContentProject {
             id: project.id,
             name: project.name,
-            slug: project.slug,
-            zh_name: None,
             summary: project.summary,
             kind,
             authors: project.authors.into_iter().map(|a| a.name).collect(),
@@ -162,30 +158,6 @@ impl CurseForgeClient {
     }
 
     pub async fn search(&self, input: &ContentSearch) -> Result<ContentPage<ContentProject>> {
-        self.search_page(input, None, 20).await
-    }
-
-    /// The project a Chinese name table entry points at: by slug, or else by
-    /// an exact (normalized) English name among the top search results.
-    /// Honours the kind, version and loader filters of `base`.
-    pub async fn find_named(&self, base: &ContentSearch, slug: &str, en: &str) -> Result<Option<ContentProject>> {
-        let mut input = ContentSearch { query: String::new(), index: Some(0), ..base.clone() };
-        if !slug.is_empty() {
-            if let Some(found) = self.search_page(&input, Some(slug), 1).await?.data.into_iter().next() {
-                return Ok(Some(found));
-            }
-        }
-        input.query = en.to_string();
-        let wanted = crate::l10n::names::normalize(en);
-        Ok(self
-            .search_page(&input, None, 5)
-            .await?
-            .data
-            .into_iter()
-            .find(|p| crate::l10n::names::normalize(&p.name) == wanted))
-    }
-
-    async fn search_page(&self, input: &ContentSearch, slug: Option<&str>, page_size: u32) -> Result<ContentPage<ContentProject>> {
         if input.query.chars().count() > 200 {
             bail!("搜尋條件不正確");
         }
@@ -209,8 +181,7 @@ impl CurseForgeClient {
                     ("sortField", "2".into()),
                     ("sortOrder", "desc".into()),
                     ("index", index.to_string()),
-                    ("pageSize", page_size.to_string()),
-                    ("slug", slug.unwrap_or_default().to_string()),
+                    ("pageSize", "20".into()),
                 ],
             )
             .await?;
@@ -219,7 +190,7 @@ impl CurseForgeClient {
             data: result.data.into_iter().map(Self::summary).collect::<Result<_>>()?,
             index,
             total_count: total,
-            page_size,
+            page_size: 20,
         })
     }
 
