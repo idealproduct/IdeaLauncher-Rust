@@ -48,7 +48,7 @@ impl InstanceService {
     }
 
     /// Every instance record with the path of its `instance.json`.
-    async fn all_records(&self) -> Vec<(PathBuf, InstanceRecord)> {
+    pub(crate) async fn all_records(&self) -> Vec<(PathBuf, InstanceRecord)> {
         let Ok(mut entries) = tokio::fs::read_dir(self.paths.instances()).await else { return vec![] };
         let mut out = vec![];
         while let Ok(Some(entry)) = entries.next_entry().await {
@@ -189,7 +189,7 @@ impl InstanceService {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::auth::AccountManager;
     use crate::logs::Logs;

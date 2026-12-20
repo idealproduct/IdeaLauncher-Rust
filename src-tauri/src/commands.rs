@@ -16,6 +16,7 @@ use idea_core::instances::{InstanceSummary, UpdateInstancePayload};
 use idea_core::launcher::{GlobalSettings, GpuAdapterSummary, InstanceProcessState, Loader};
 use idea_core::logs::{LauncherLog, LogLevel};
 use idea_core::server::{ServerBinding, ServerStatus};
+use idea_core::shortcuts::{NewServerShortcut, ServerShortcut};
 use idea_core::Core;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -168,6 +169,29 @@ pub async fn instance_set_server(
     server: Option<ServerBinding>,
 ) -> CmdResult<InstanceSummary> {
     core.instances.set_server(&instance_id, server).await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn server_shortcuts(core: State<'_, Core>) -> CmdResult<Vec<ServerShortcut>> {
+    core.instances.server_shortcuts().await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn server_shortcut_add(core: State<'_, Core>, shortcut: NewServerShortcut) -> CmdResult<Vec<ServerShortcut>> {
+    core.instances.add_server_shortcut(shortcut).await.map_err(err)
+}
+
+/// Removes only the shortcut, never the instance or its files.
+#[tauri::command]
+pub async fn server_shortcut_remove(core: State<'_, Core>, id: String) -> CmdResult<Vec<ServerShortcut>> {
+    core.instances.remove_server_shortcut(&id).await.map_err(err)
+}
+
+/// Starts the shortcut's instance and joins its server.
+#[tauri::command]
+pub async fn server_shortcut_launch(core: State<'_, Core>, id: String) -> CmdResult<Success> {
+    core.instances.launch_server_shortcut(&id).await.map_err(err)?;
+    Ok(OK)
 }
 
 #[tauri::command]

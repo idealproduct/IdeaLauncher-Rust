@@ -21,7 +21,9 @@ import type {
   InstanceGroup,
   InstanceSummary,
   InstanceProcessState,
+  NewServerShortcut,
   ServerBinding,
+  ServerShortcut,
   ServerStatus,
   UpdateInstancePayload,
 } from "../../shared/launcher";
@@ -182,6 +184,12 @@ declare global {
         server?: ServerBinding,
       ): Promise<InstanceSummary>;
       pingServer(address: string): Promise<ServerStatus>;
+      getServerShortcuts(): Promise<ServerShortcut[]>;
+      addServerShortcut(shortcut: NewServerShortcut): Promise<ServerShortcut[]>;
+      /** Removes only the shortcut, never the instance. */
+      removeServerShortcut(id: string): Promise<ServerShortcut[]>;
+      /** Starts the shortcut's instance and joins its server. */
+      launchServerShortcut(id: string): Promise<{ success: true }>;
       launchInstance(instanceId: string): Promise<{ success: true }>;
       stopInstance(instanceId: string): Promise<{ success: true }>;
       getProcessStates(): Promise<InstanceProcessState[]>;

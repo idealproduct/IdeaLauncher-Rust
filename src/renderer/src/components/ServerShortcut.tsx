@@ -4,7 +4,10 @@ import type { InstanceSummary } from "../../../shared/launcher";
 import { useServerStatus } from "../hooks/useServerStatus";
 import ServerStatusCard from "./ServerStatusCard";
 
-/** Instance detail tab: bind the instance to a server and see its status. */
+/**
+ * Instance detail tab: bind the instance to a server (joined on every launch)
+ * and see its status. Saving also adds a home page shortcut.
+ */
 export default function ServerShortcut({
   instance,
   onChange,
@@ -32,7 +35,9 @@ export default function ServerShortcut({
     try {
       const updated = await window.api.setInstanceServer(instance.id, server);
       onChange(updated);
-      message.success(server ? "伺服器捷徑已儲存" : "已移除伺服器捷徑");
+      message.success(
+        server ? "已儲存伺服器，首頁也會出現這個捷徑" : "已移除伺服器綁定",
+      );
     } catch (error) {
       message.error(error instanceof Error ? error.message : "儲存伺服器失敗");
     } finally {
@@ -90,8 +95,8 @@ export default function ServerShortcut({
           </Button>
           {bound && (
             <Popconfirm
-              title="移除伺服器捷徑？"
-              description="只會移除綁定，不影響遊戲內的伺服器清單。"
+              title="移除伺服器綁定？"
+              description="只會移除綁定，不影響遊戲內的伺服器清單與首頁捷徑。"
               okText="移除"
               cancelText="取消"
               onConfirm={() => save(undefined)}

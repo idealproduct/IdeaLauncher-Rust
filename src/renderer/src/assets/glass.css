@@ -123,6 +123,23 @@
 .theme-glass .launcher-page h2,
 .theme-glass .launcher-page h3 { text-shadow: 0 1px 12px rgba(0, 0, 0, 0.35); }
 
+/* Home 伺服器捷徑. */
+.theme-glass .server-card {
+  background: var(--glass-surface-bg);
+  border-color: var(--glass-border);
+  box-shadow: var(--glass-highlight), var(--glass-shadow);
+  backdrop-filter: var(--glass-blur-surface);
+}
+.theme-glass .home-servers-empty {
+  color: #d2e0e6;
+  border-color: var(--glass-border-strong);
+  background: var(--glass-inset-bg);
+}
+.theme-glass .home-server-instance span:first-child { color: #f4f9fb; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.4); }
+.theme-glass .home-server-instance .home-server-name { color: var(--glass-accent); }
+.theme-glass .home-server-instance span:last-child,
+.theme-glass .home-section-actions > span { color: #c9d8df; }
+
 /* Instances page uses Tailwind colours; tint them to the glass palette. */
 .theme-glass .instances-page button.bg-indigo-600,
 .theme-glass .primary-link {

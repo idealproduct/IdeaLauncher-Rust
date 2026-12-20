@@ -52,6 +52,21 @@ export interface ServerBinding {
   autoJoin: boolean;
 }
 
+/** Home page shortcut: launch an instance and join a server. */
+export interface ServerShortcut {
+  id: string;
+  instanceId: string;
+  /** Shown instead of the address when set. */
+  name?: string;
+  address: string;
+}
+
+export interface NewServerShortcut {
+  instanceId: string;
+  name?: string;
+  address: string;
+}
+
 export interface MotdSpan {
   text: string;
   /** `#rrggbb` */
@@ -136,6 +151,8 @@ export interface InstanceProcessState {
   exitCode?: number | null;
   error?: string;
   stopped?: boolean;
+  /** Server joined on launch, if any. */
+  server?: string;
 }
 
 export function isProcessActive(state?: InstanceProcessState): boolean {

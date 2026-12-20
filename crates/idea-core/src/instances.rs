@@ -328,6 +328,7 @@ pub struct InstanceService {
     /// Last lines the game printed, per instance, for crash diagnosis.
     output: Arc<Mutex<std::collections::HashMap<String, std::collections::VecDeque<String>>>>,
     pub(crate) groups_lock: Arc<tokio::sync::Mutex<()>>,
+    pub(crate) shortcuts_lock: Arc<tokio::sync::Mutex<()>>,
 }
 
 impl InstanceService {
@@ -347,7 +348,7 @@ impl InstanceService {
             emit(state_sink.as_ref(), names::PROCESS_STATE, &state);
         }));
         let settings = Arc::new(GlobalSettingsStore::new(paths.global_settings()));
-        Self { paths, logs, sink, processes, accounts, settings, content_locks: Arc::default(), output: Arc::default(), groups_lock: Arc::default() }
+        Self { paths, logs, sink, processes, accounts, settings, content_locks: Arc::default(), output: Arc::default(), groups_lock: Arc::default(), shortcuts_lock: Arc::default() }
     }
 
     pub fn minecraft_root(&self) -> PathBuf {
@@ -452,6 +453,10 @@ impl InstanceService {
         record.server = server;
         crate::util::write_atomic(&self.instance_path(id)?.join("instance.json"), &serde_json::to_vec_pretty(&record)?)
             .await?;
+        // Keep the old flow: binding a server also puts it on the home page.
+        if let Some(server) = &record.server {
+            self.ensure_server_shortcut(id, &server.address).await?;
+        }
         Ok(InstanceSummary::from_record(&record, None))
     }
 
@@ -718,6 +723,12 @@ impl InstanceService {
     }
 
     pub async fn launch(&self, id: &str) -> Result<()> {
+        self.launch_joining(id, None).await
+    }
+
+    /// Launches the instance; `join` (a server shortcut) overrides the
+    /// instance's own auto-join binding.
+    pub async fn launch_joining(&self, id: &str, join: Option<crate::server::ServerBinding>) -> Result<()> {
         self.instance_path(id)?;
         if self.is_locked(id) {
             bail!("Content installation is in progress");
@@ -725,14 +736,22 @@ impl InstanceService {
         if !self.processes.is_active(id) {
             self.output.lock().unwrap().remove(id);
         }
+        let instance = self.read_instance(id).await?;
+        let join = join.or_else(|| instance.server.clone().filter(|s| s.auto_join));
+        let server = join.as_ref().map(|s| s.address.clone());
         let this = self.clone();
         let instance_id = id.to_string();
         self.processes
-            .launch(id, move |cancel| async move { this.spawn_game(&instance_id, cancel).await })
+            .launch(id, server, move |cancel| async move { this.spawn_game(&instance_id, join, cancel).await })
             .await
     }
 
-    async fn spawn_game(&self, id: &str, cancel: CancellationToken) -> Result<tokio::process::Child> {
+    async fn spawn_game(
+        &self,
+        id: &str,
+        join: Option<crate::server::ServerBinding>,
+        cancel: CancellationToken,
+    ) -> Result<tokio::process::Child> {
         let instance = self.read_instance(id).await?;
         let global = self.settings.read().await?;
         let settings = resolve_launch_settings(&instance.launch_settings(), &instance.inherited_settings, &global);
@@ -786,7 +805,7 @@ impl InstanceService {
             }
         };
         let mut extra_game_args = vec![];
-        if let Some(server) = instance.server.as_ref().filter(|s| s.auto_join) {
+        if let Some(server) = join.as_ref() {
             extra_game_args = crate::server::join_arguments(server, version.quick_play_multiplayer).await?;
             self.instance_log(id, &instance.name, format!("加入伺服器：{}", server.address));
         }

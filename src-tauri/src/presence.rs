@@ -124,7 +124,8 @@ impl Worker {
         match state.status {
             ProcessStatus::Starting | ProcessStatus::Running => {
                 if !self.playing.contains_key(&state.instance_id) {
-                    let (name, detail, server) = self.describe(&state.instance_id);
+                    let (name, detail) = self.describe(&state.instance_id);
+                    let server = state.server.clone();
                     self.playing.insert(state.instance_id, Playing { name, detail, server, started_ms: now_ms() });
                     self.dirty = true;
                 }
@@ -138,9 +139,8 @@ impl Worker {
         }
     }
 
-    /// Instance name, "Fabric 1.20.1"-style detail and the auto-joined server,
-    /// read from instance.json.
-    fn describe(&self, id: &str) -> (String, String, Option<String>) {
+    /// Instance name and "Fabric 1.20.1"-style detail, read from instance.json.
+    fn describe(&self, id: &str) -> (String, String) {
         let record = std::fs::read_to_string(self.paths.instances().join(id).join("instance.json"))
             .ok()
             .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok());
@@ -156,15 +156,7 @@ impl Worker {
         };
         let version = Some(field("minecraftVersion")).filter(|v| !v.is_empty()).unwrap_or_else(|| field("version"));
         let detail = [loader, version.as_str()].iter().filter(|s| !s.is_empty()).copied().collect::<Vec<_>>().join(" ");
-        let server = record
-            .as_ref()
-            .and_then(|r| r.get("server"))
-            .filter(|s| s.get("autoJoin").and_then(|v| v.as_bool()).unwrap_or(true))
-            .and_then(|s| s.get("address"))
-            .and_then(|a| a.as_str())
-            .map(|a| a.trim().to_string())
-            .filter(|a| !a.is_empty());
-        (name, detail, server)
+        (name, detail)
     }
 
     fn push(&mut self) {

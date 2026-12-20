@@ -76,6 +76,11 @@ const api: Window["api"] = {
   setInstanceServer: (instanceId, server) =>
     call("instance_set_server", { instanceId, server: server ?? null }),
   pingServer: (address) => call("server_ping", { address }),
+  getServerShortcuts: () => call("server_shortcuts"),
+  addServerShortcut: (shortcut) =>
+    call("server_shortcut_add", { shortcut }),
+  removeServerShortcut: (id) => call("server_shortcut_remove", { id }),
+  launchServerShortcut: (id) => call("server_shortcut_launch", { id }),
   launchInstance: (instanceId) => call("launch_instance", { instanceId }),
   stopInstance: (instanceId) => call("stop_instance", { instanceId }),
   getProcessStates: () => call("get_process_states"),

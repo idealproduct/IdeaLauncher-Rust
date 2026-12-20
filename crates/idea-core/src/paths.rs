@@ -43,6 +43,9 @@ impl LauncherPaths {
     pub fn instance_groups(&self) -> PathBuf {
         self.data.join("instance-groups.json")
     }
+    pub fn server_shortcuts(&self) -> PathBuf {
+        self.data.join("server-shortcuts.json")
+    }
     pub fn minecraft_root(&self) -> PathBuf {
         self.data.join("minecraft")
     }

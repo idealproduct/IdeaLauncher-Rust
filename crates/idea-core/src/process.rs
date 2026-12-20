@@ -76,7 +76,8 @@ impl ProcessManager {
     }
 
     /// Runs `spawn` and tracks the resulting child until it exits.
-    pub async fn launch<F, Fut>(&self, id: &str, spawn: F) -> Result<()>
+    /// `server` is the server the game will join, reported in the state.
+    pub async fn launch<F, Fut>(&self, id: &str, server: Option<String>, spawn: F) -> Result<()>
     where
         F: FnOnce(CancellationToken) -> Fut,
         Fut: Future<Output = Result<Child>>,
@@ -96,6 +97,7 @@ impl ProcessManager {
                 exit_code: None,
                 error: None,
                 stopped: None,
+                server,
             };
             entries.insert(
                 id.to_string(),
@@ -209,7 +211,7 @@ mod tests {
     #[tokio::test]
     async fn failed_spawn_marks_failed() {
         let (pm, seen) = manager();
-        let err = pm.launch("a", |_| async { Err(anyhow!("no java")) }).await.unwrap_err();
+        let err = pm.launch("a", None, |_| async { Err(anyhow!("no java")) }).await.unwrap_err();
         assert_eq!(err.to_string(), "no java");
         let last = seen.lock().unwrap().last().cloned().unwrap();
         assert_eq!(last.status, ProcessStatus::Failed);
@@ -220,7 +222,7 @@ mod tests {
     async fn tracks_exit() {
         let (pm, seen) = manager();
         let program = if cfg!(windows) { ("cmd", vec!["/C", "exit 0"]) } else { ("sh", vec!["-c", "exit 0"]) };
-        pm.launch("b", |_| async move { Ok(tokio::process::Command::new(program.0).args(program.1).spawn()?) })
+        pm.launch("b", None, |_| async move { Ok(tokio::process::Command::new(program.0).args(program.1).spawn()?) })
             .await
             .unwrap();
         for _ in 0..100 {
@@ -231,7 +233,7 @@ mod tests {
         }
         let last = seen.lock().unwrap().last().cloned().unwrap();
         assert_eq!(last.status, ProcessStatus::Exited);
-        assert!(pm.launch("b", |_| async { Err(anyhow!("x")) }).await.is_err());
+        assert!(pm.launch("b", None, |_| async { Err(anyhow!("x")) }).await.is_err());
     }
 
     #[tokio::test]

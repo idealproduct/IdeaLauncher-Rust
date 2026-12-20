@@ -121,6 +121,9 @@ pub struct InstanceProcessState {
     pub error: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub stopped: Option<bool>,
+    /// Server joined on launch, if any.
+    #[serde(skip_serializing_if = "Option::is_none", default)]
+    pub server: Option<String>,
 }
 
 pub fn is_process_active(state: Option<&InstanceProcessState>) -> bool {
