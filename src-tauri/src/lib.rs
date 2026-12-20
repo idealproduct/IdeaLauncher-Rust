@@ -8,6 +8,10 @@ use idea_core::paths::LauncherPaths;
 use idea_core::Core;
 use tauri::{AppHandle, Emitter, Manager};
 
+/// WebView2 arguments; must match `additionalBrowserArgs` in tauri.conf.json, because every webview of the app shares one WebView2 environment. Keeps wry's defaults and asks for the high-performance (discrete) GPU, so the glass effects and live wallpaper do not stutter on a laptop's iGPU.
+pub(crate) const BROWSER_ARGS: &str =
+    "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --force_high_performance_gpu";
+
 /// Forwards core events to every webview, like `webContents.send` did, and
 /// feeds instance process states to Discord Rich Presence.
 struct TauriSink(AppHandle, presence::Presence);
@@ -56,6 +60,7 @@ pub fn run() {
             commands::get_minecraft_versions,
             commands::get_gpus,
             commands::appearance_wallpaper,
+            commands::appearance_live_wallpaper_frame,
             commands::get_instances,
             commands::open_instance_directory,
             commands::open_content_directory,

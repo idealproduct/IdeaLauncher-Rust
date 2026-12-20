@@ -8,12 +8,25 @@ export interface AppearanceSettings {
   background: BackgroundMode;
   /** Darkening over the wallpaper, 0–80 (%). Keeps text readable. */
   wallpaperDim: number;
+  /** Show animated wallpapers from Lively Wallpaper / Wallpaper Engine. */
+  liveWallpaper: boolean;
+  /** Live wallpaper frames per second while the launcher is focused. */
+  liveFps: LiveFps;
 }
+
+export const liveFpsOptions = [10, 20, 30] as const;
+export type LiveFps = (typeof liveFpsOptions)[number];
 
 export const defaultAppearance: AppearanceSettings = {
   background: "default",
   wallpaperDim: 25,
+  liveWallpaper: true,
+  liveFps: 20,
 };
+
+function normalizeFps(value: unknown): LiveFps {
+  return liveFpsOptions.find((option) => option === value) ?? defaultAppearance.liveFps;
+}
 
 const STORAGE_KEY = "idealauncher.appearance";
 const listeners = new Set<() => void>();
@@ -30,6 +43,8 @@ function load(): AppearanceSettings {
     return {
       background: raw.background === "transparent" ? "transparent" : "default",
       wallpaperDim: clampDim(raw.wallpaperDim),
+      liveWallpaper: raw.liveWallpaper !== false,
+      liveFps: normalizeFps(raw.liveFps),
     };
   } catch {
     return defaultAppearance;
@@ -47,6 +62,7 @@ export function setAppearance(patch: Partial<AppearanceSettings>): void {
     ...current,
     ...patch,
     wallpaperDim: clampDim(patch.wallpaperDim ?? current.wallpaperDim),
+    liveFps: normalizeFps(patch.liveFps ?? current.liveFps),
   };
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(current));

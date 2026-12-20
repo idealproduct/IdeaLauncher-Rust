@@ -45,6 +45,8 @@ const api: Window["api"] = {
   getGpuAdapters: () => call("get_gpus"),
   getWallpaper: (knownKey) =>
     call("appearance_wallpaper", { knownKey: knownKey ?? null }),
+  getLiveWallpaperFrame: (maxWidth) =>
+    call("appearance_live_wallpaper_frame", { maxWidth }),
   getInstances: () => call("get_instances"),
   getInstanceGroups: () => call("groups_list"),
   createInstanceGroup: (name) => call("groups_create", { name }),

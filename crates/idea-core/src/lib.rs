@@ -21,6 +21,7 @@ pub mod instances;
 pub mod java;
 pub mod launch;
 pub mod launcher;
+pub mod live_wallpaper;
 pub mod logs;
 pub mod paths;
 pub mod process;

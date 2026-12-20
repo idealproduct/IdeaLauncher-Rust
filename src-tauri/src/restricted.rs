@@ -88,6 +88,7 @@ impl RestrictedBrowser {
             .title(format!("CurseForge 批次下載 · {} 個檔案", pending.len()))
             .inner_size(1100.0, 800.0)
             .min_inner_size(640.0, 480.0)
+            .additional_browser_args(crate::BROWSER_ARGS)
             .on_navigation(move |url| {
                 let ok = allowed_page(url);
                 if !ok {

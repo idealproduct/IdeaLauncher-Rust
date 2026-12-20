@@ -137,6 +137,8 @@ declare global {
       getWallpaper(
         knownKey?: string,
       ): Promise<{ key: string; dataUrl?: string | null } | null>;
+      /** Live wallpaper frame behind the window: 16-byte header + JPEG, or empty. */
+      getLiveWallpaperFrame(maxWidth: number): Promise<ArrayBuffer>;
       getInstances(): Promise<InstanceSummary[]>;
       getInstanceGroups(): Promise<InstanceGroup[]>;
       createInstanceGroup(name: string): Promise<InstanceGroup[]>;

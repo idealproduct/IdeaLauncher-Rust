@@ -49,6 +49,14 @@
   background-repeat: no-repeat;
   will-change: transform;
 }
+.wallpaper-live {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  transition: opacity 0.4s ease;
+  will-change: transform;
+}
 .wallpaper-dim {
   position: absolute;
   inset: 0;
@@ -278,3 +286,4 @@
 .background-option-text strong .anticon { color: #73ead6; }
 .background-option-text > span { color: #a5b8c3; font-size: 12px; line-height: 1.7; }
 .theme-glass .background-option-text > span { color: #d2e0e6; }
+.live-wallpaper-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }

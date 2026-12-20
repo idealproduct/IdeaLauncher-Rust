@@ -7,6 +7,8 @@ import {
   Tabs,
   Slider,
   Switch,
+  Segmented,
+  Tag,
   message,
 } from "antd";
 import {
@@ -16,11 +18,16 @@ import {
 } from "@ant-design/icons";
 import october from "../assets/october.png";
 import {
+  liveFpsOptions,
   setAppearance,
   useAppearance,
   type BackgroundMode,
+  type LiveFps,
 } from "../appearance";
-import { loadWallpaper } from "../components/WallpaperBackdrop";
+import {
+  loadWallpaper,
+  useLiveWallpaperActive,
+} from "../components/WallpaperBackdrop";
 import LaunchSettingsFields from "../components/LaunchSettingsFields";
 import {
   checkForAppUpdate,
@@ -54,6 +61,7 @@ export default function Settings(): React.JSX.Element {
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [autoUpdate, setAutoUpdate] = useState(getAutoUpdateEnabled);
   const appearance = useAppearance();
+  const liveActive = useLiveWallpaperActive();
   const [wallpaper, setWallpaper] = useState<string>();
   const [wallpaperState, setWallpaperState] = useState<
     "idle" | "loading" | "ready" | "missing" | "error"
@@ -278,9 +286,44 @@ export default function Settings(): React.JSX.Element {
                         }
                       />
                     </Form.Item>
+                    <Form.Item
+                      label="動態桌布"
+                      extra="支援 Lively Wallpaper 與 Wallpaper Engine，同樣不會顯示桌面圖示。啟動器在背景時會降到每秒 5 張、最小化時暫停，以減少效能負擔。"
+                    >
+                      <div className="live-wallpaper-row">
+                        <Switch
+                          checked={appearance.liveWallpaper}
+                          onChange={(checked) =>
+                            setAppearance({ liveWallpaper: checked })
+                          }
+                        />
+                        <span>顯示動態桌布</span>
+                        {appearance.liveWallpaper && (
+                          <Tag color={liveActive ? "success" : "default"}>
+                            {liveActive
+                              ? "正在顯示動態桌布"
+                              : "未偵測到，使用靜態桌布"}
+                          </Tag>
+                        )}
+                      </div>
+                    </Form.Item>
+                    {appearance.liveWallpaper && (
+                      <Form.Item label="動態桌布更新頻率">
+                        <Segmented<LiveFps>
+                          value={appearance.liveFps}
+                          options={liveFpsOptions.map((value) => ({
+                            value,
+                            label: `${value} FPS`,
+                          }))}
+                          onChange={(value) =>
+                            setAppearance({ liveFps: value })
+                          }
+                        />
+                      </Form.Item>
+                    )}
                   </Form>
                 )}
-                {wallpaperState === "missing" && (
+                {wallpaperState === "missing" && !liveActive && (
                   <Alert
                     type="info"
                     showIcon

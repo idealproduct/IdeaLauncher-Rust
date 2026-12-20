@@ -200,7 +200,13 @@ const App: React.FC = () => {
         token: glass ? glassTokens : baseTokens,
       }}
     >
-      {glass && <WallpaperBackdrop dim={appearance.wallpaperDim} />}
+      {glass && (
+        <WallpaperBackdrop
+          dim={appearance.wallpaperDim}
+          live={appearance.liveWallpaper}
+          fps={appearance.liveFps}
+        />
+      )}
       <Layout className="launcher-shell h-full w-full">
         <Sider
           collapsible
