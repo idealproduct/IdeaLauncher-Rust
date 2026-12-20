@@ -35,10 +35,9 @@ impl Core {
     }
 
     /// CurseForge search that also understands Chinese: a query matching the
-    /// Chinese name table is turned into those projects; any other Chinese
-    /// query is machine-translated to English when translation is set up.
+    /// Chinese name table is turned into those projects.
     /// Results carry their Chinese names.
-    pub async fn search_content(&self, mut query: ContentSearch) -> anyhow::Result<ContentPage<ContentProject>> {
+    pub async fn search_content(&self, query: ContentSearch) -> anyhow::Result<ContentPage<ContentProject>> {
         let text = query.query.trim().to_string();
         let mut page = if names::has_cjk(&text) {
             let matches = self.l10n.names().search(&text);
@@ -59,9 +58,6 @@ impl Core {
                 }
                 ContentPage { data, index: query.index.unwrap_or(0), total_count: total, page_size: 20 }
             } else {
-                if let Some(english) = self.l10n.query_to_english(&text).await {
-                    query.query = english;
-                }
                 self.content.search(query).await?
             }
         } else {

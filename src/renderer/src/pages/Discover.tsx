@@ -36,11 +36,7 @@ import {
   type InstanceSummary,
 } from "../../../shared/launcher";
 import { useProcessStates } from "../hooks/useProcessStates";
-import {
-  translationActive,
-  useL10nSettings,
-  useTranslations,
-} from "../hooks/useLocalization";
+import { useL10nSettings } from "../hooks/useLocalization";
 import ChineseNameEditor from "../components/ChineseNameEditor";
 import "../assets/l10n.css";
 
@@ -87,10 +83,6 @@ export default function Discover(): React.JSX.Element {
   } = useProcessStates();
   const l10n = useL10nSettings();
   const showZh = l10n?.showChineseNames ?? true;
-  const { translations, error: translateError } = useTranslations(
-    projects.map((project) => project.summary),
-    translationActive(l10n),
-  );
   const titleOf = (project: ContentProject): string =>
     showZh && project.zhName ? project.zhName : project.name;
   const renameProject = (id: number, zhName?: string): void => {
@@ -353,14 +345,6 @@ export default function Discover(): React.JSX.Element {
         />
       )}
       {error && <Alert type="error" showIcon title={error} />}
-      {translateError && (
-        <Alert
-          type="warning"
-          showIcon
-          title={`簡介翻譯失敗：${translateError}`}
-          description="已顯示原文，可到設定 › 繁中在地化檢查金鑰。"
-        />
-      )}
       {loading ? (
         <div className="settings-loading">
           <Spin tip="搜尋中" />
@@ -395,17 +379,7 @@ export default function Discover(): React.JSX.Element {
                     </p>
                   </div>
                 </div>
-                {translations[project.summary.trim()] ? (
-                  <p
-                    className="content-summary"
-                    title={`原文：${project.summary}`}
-                  >
-                    {translations[project.summary.trim()]}
-                    <Tag className="machine-translation-tag">機翻</Tag>
-                  </p>
-                ) : (
-                  <p className="content-summary">{project.summary}</p>
-                )}
+                <p className="content-summary">{project.summary}</p>
                 <div className="content-card-footer">
                   <span>
                     {new Intl.NumberFormat("zh-TW", {

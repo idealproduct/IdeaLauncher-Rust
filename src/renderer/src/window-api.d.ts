@@ -98,15 +98,7 @@ declare global {
       }): Promise<{ taskId: string }>;
       getContentConfiguration(): Promise<{ configured: boolean }>;
       getL10nSettings(): Promise<L10nSettings>;
-      /** `apiKey`: undefined keeps the stored key, "" removes it. */
-      saveL10nSettings(
-        settings: L10nSettings,
-        apiKey?: string,
-      ): Promise<L10nSettings>;
-      testTranslator(): Promise<string>;
-      translateTexts(texts: string[]): Promise<string[]>;
-      getTranslationCacheInfo(): Promise<{ entries: number }>;
-      clearTranslationCache(): Promise<{ entries: number }>;
+      saveL10nSettings(settings: L10nSettings): Promise<L10nSettings>;
       /** Empty `zh` removes the custom name; returns the name now in effect. */
       setChineseName(entry: NameEntry): Promise<string | null>;
       getCustomChineseNames(): Promise<NameEntry[]>;

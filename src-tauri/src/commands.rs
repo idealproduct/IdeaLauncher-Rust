@@ -15,7 +15,7 @@ use idea_core::content::types::*;
 use idea_core::instances::{InstanceSummary, UpdateInstancePayload};
 use idea_core::launcher::{GlobalSettings, GpuAdapterSummary, InstanceProcessState, Loader};
 use idea_core::l10n::names::NameEntry;
-use idea_core::l10n::{CacheInfo, L10nSettings, SaveL10nPayload};
+use idea_core::l10n::L10nSettings;
 use idea_core::logs::{LauncherLog, LogLevel};
 use idea_core::Core;
 use serde::{Deserialize, Serialize};
@@ -313,28 +313,8 @@ pub async fn l10n_settings(core: State<'_, Core>) -> CmdResult<L10nSettings> {
 }
 
 #[tauri::command]
-pub async fn l10n_save_settings(core: State<'_, Core>, payload: SaveL10nPayload) -> CmdResult<L10nSettings> {
-    core.l10n.save_settings(payload).await.map_err(err)
-}
-
-#[tauri::command]
-pub async fn l10n_test(core: State<'_, Core>) -> CmdResult<String> {
-    core.l10n.test().await.map_err(err)
-}
-
-#[tauri::command]
-pub async fn l10n_translate(core: State<'_, Core>, texts: Vec<String>) -> CmdResult<Vec<String>> {
-    core.l10n.translate(texts).await.map_err(err)
-}
-
-#[tauri::command]
-pub async fn l10n_cache_info(core: State<'_, Core>) -> CmdResult<CacheInfo> {
-    Ok(core.l10n.cache_info().await)
-}
-
-#[tauri::command]
-pub async fn l10n_clear_cache(core: State<'_, Core>) -> CmdResult<CacheInfo> {
-    core.l10n.clear_cache().await.map_err(err)
+pub async fn l10n_save_settings(core: State<'_, Core>, settings: L10nSettings) -> CmdResult<L10nSettings> {
+    core.l10n.save_settings(settings).await.map_err(err)
 }
 
 #[tauri::command]

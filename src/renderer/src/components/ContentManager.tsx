@@ -20,11 +20,7 @@ import {
 } from "@ant-design/icons";
 import InstanceImage from "./InstanceImage";
 import { useDownloads } from "../hooks/useDownloads";
-import {
-  translationActive,
-  useL10nSettings,
-  useTranslations,
-} from "../hooks/useLocalization";
+import { useL10nSettings } from "../hooks/useLocalization";
 import ChineseNameEditor from "./ChineseNameEditor";
 import "../assets/l10n.css";
 import {
@@ -109,10 +105,6 @@ export default function ContentManager({
 
   const l10n = useL10nSettings();
   const showZh = l10n?.showChineseNames ?? true;
-  const { translations } = useTranslations(
-    visible.map((item) => item.description),
-    translationActive(l10n),
-  );
   const renameItem = (path: string, zhName?: string): void =>
     setItems((list) =>
       list.map((item) => (item.path === path ? { ...item, zhName } : item)),
@@ -310,14 +302,7 @@ export default function ContentManager({
                     />
                   </span>
                   <div className="content-row-text">
-                    <strong
-                      title={
-                        item.description
-                          ? (translations[item.description.trim()] ??
-                            item.description)
-                          : undefined
-                      }
-                    >
+                    <strong title={item.description}>
                       {showZh && item.zhName
                         ? item.zhName
                         : (item.name ?? item.fileName)}
@@ -335,12 +320,7 @@ export default function ContentManager({
                       )}
                     </strong>
                     <span>
-                      {item.name
-                        ? item.fileName
-                        : item.description
-                          ? (translations[item.description.trim()] ??
-                            item.description)
-                          : ""}
+                      {item.name ? item.fileName : (item.description ?? "")}
                     </span>
                     {update && (
                       <Tag color="green">可更新：{update.displayName}</Tag>
