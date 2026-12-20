@@ -145,6 +145,7 @@ pub fn analyze(ctx: &Context, texts: &Texts) -> Outcome {
     memory(&mut b, &all);
     dependencies(&mut b, &all);
     duplicates(&mut b);
+    duplicates_logged(&mut b, &all);
     wrong_loader(&mut b);
     mod_loading(&mut b, &all);
     mixins(&mut b, &all);
@@ -173,7 +174,7 @@ fn java_version(b: &mut Builder, all: &str) {
     static URL_LOADER: Lazy<Regex> =
         Lazy::new(|| regex(r"ClassLoaders\$AppClassLoader cannot be cast to (?:class )?java\.net\.URLClassLoader"));
     static FABRIC_JAVA: Lazy<Regex> =
-        Lazy::new(|| regex(r"Mod '([^']+)' \(([^)]+)\) \S+ requires (?:version )?(.+?) of (?:mod )?'?Java'? \(java\)"));
+        Lazy::new(|| regex(r"(?m)^\s*-?\s*(?:Mod )?'(.+?)' \(([\w\-.]+)\) \S+ requires (.+?) of (?:mod )?(?:'.*?' \(java\)|java),"));
 
     let ctx = b.ctx;
     if let Some(caps) = CLASS_VERSION.captures(all) {
@@ -305,6 +306,34 @@ fn is_loader_id(id: &str) -> bool {
     matches!(id, "forge" | "neoforge" | "fabricloader" | "fabric-loader" | "quilt_loader")
 }
 
+/// Puts Fabric's English version ranges ("version 1.2 or later") into Chinese.
+fn describe_range(range: &str) -> String {
+    static BETWEEN: Lazy<Regex> =
+        Lazy::new(|| regex(r"any version between (\S+) \((inclusive|exclusive)\) and (\S+) \((inclusive|exclusive)\)"));
+    static RULES: Lazy<Vec<(Regex, &'static str)>> = Lazy::new(|| {
+        vec![
+            (regex(r"^version (\S+) or later$"), "$1 以上"),
+            (regex(r"^version (\S+) or earlier$"), "$1 以下"),
+            (regex(r"^any version after (\S+)$"), "高於 $1"),
+            (regex(r"^any version before (\S+)$"), "低於 $1"),
+            (regex(r"^any (\S+)\.x version$"), "$1.x 版"),
+            (regex(r"^version (\S+)$"), "$1"),
+            (regex(r"^any version$"), "任何版本"),
+        ]
+    });
+    let range = range.trim();
+    if let Some(c) = BETWEEN.captures(range) {
+        let side = |s: &str| if s == "inclusive" { "含" } else { "不含" };
+        return format!("{}（{}）到 {}（{}）之間", &c[1], side(&c[2]), &c[3], side(&c[4]));
+    }
+    for (re, to) in RULES.iter() {
+        if re.is_match(range) {
+            return re.replace(range, *to).into_owned();
+        }
+    }
+    range.to_string()
+}
+
 fn dependency_finding(
     b: &mut Builder,
     requester: ModRef,
@@ -319,8 +348,8 @@ fn dependency_finding(
         return; // handled by java_version
     }
     let actions: Vec<FixAction> = disable(&requester).into_iter().collect();
-    let range = range.trim();
-    let range_text = if range.is_empty() || range == "*" || range.eq_ignore_ascii_case("any version") {
+    let range = &describe_range(range);
+    let range_text = if range.is_empty() || range == "*" || range == "任何版本" {
         String::new()
     } else {
         format!("（{range}）")
@@ -382,19 +411,32 @@ fn dependency_finding(
 }
 
 fn dependencies(b: &mut Builder, all: &str) {
-    // Older loaders name the dependency as `'Name' (id)`, newer ones only by id.
+    // Fabric Loader (Messages.properties): `{mod} {version} requires {range} of {dep}, ...`.
+    // {mod} is `Mod 'Name' (id)` (or `'Name' (id)` for built-in mods); {dep}
+    // is `mod 'Name' (id)` when installed and the bare id when it is not.
+    // Names may contain quotes ("Reese's Sodium Options").
+    const REQ: &str = r"(?m)^\s*-?\s*(?:Mod )?'(.+?)' \(([\w\-.]+)\) \S+ ";
+    const DEP: &str = r"(?:mod )?(?:'(.+?)' \(([\w\-.]+)\)|([\w\-.]+))";
     static FABRIC_MISSING: Lazy<Regex> = Lazy::new(|| {
-        regex(r"Mod '([^']+)' \(([^)]+)\) \S+ requires (.+?) of (?:mod )?(?:'([^']+)' \(([^)]+)\)|([\w\-.]+)), which is missing!")
+        regex(&format!(r"{REQ}requires (.+?) of {DEP}, which (?:is missing|can't be loaded due to other constraints|is disabled for this environment[^!]*)!"))
     });
     static FABRIC_WRONG: Lazy<Regex> = Lazy::new(|| {
-        regex(r"Mod '([^']+)' \(([^)]+)\) \S+ requires (.+?) of (?:mod )?(?:'([^']+)' \(([^)]+)\)|([\w\-.]+)), but only the wrong version is present: ([^!\s]+)!")
+        regex(&format!(r"{REQ}requires (.+?) of {DEP}, but only the wrong versions? (?:is|are) present: ([^!\n]+)!"))
     });
     static FABRIC_BREAKS: Lazy<Regex> = Lazy::new(|| {
-        regex(r"Mod '([^']+)' \(([^)]+)\) \S+ is incompatible with (.+?) of (?:mod )?(?:'([^']+)' \(([^)]+)\)|([\w\-.]+)), but (?:a matching|only the|the) version is present: ([^!\s]+)!")
+        regex(&format!(r"{REQ}is incompatible with (.+?) of {DEP}, (?:yet (?:a )?conflicting versions? (?:is|are)|but (?:a matching|only the|the) versions? (?:is|are)) present: ([^!\n]+)!"))
     });
     static FABRIC_INSTALL: Lazy<Regex> = Lazy::new(|| regex(r"- Install ([\w\-.]+), (version [^\s,]+|any version)"));
     static FORGE: Lazy<Regex> = Lazy::new(|| {
         regex(r"Mod ID: '([^']+)', Requested by: '([^']+)', Expected range: '([^']*)', Actual version: '([^']*)'")
+    });
+    // NeoForge ModSorter: `\tMod 'a' is incompatible with 'b', versions: '[1,)'; Version found: '1.0'`.
+    static NEO_BREAKS: Lazy<Regex> = Lazy::new(|| {
+        regex(r"Mod '([^']+)' is incompatible with '([^']+)', versions: '([^']*)'; Version found: '([^']*)'")
+    });
+    // Translated loading issue (`Mod X requires sodium 0.9 or above` / `Currently, sodium is not installed`).
+    static NEO_ISSUE: Lazy<Regex> = Lazy::new(|| {
+        regex(r"Mod ([\w\-.]+) requires ([\w\-.]+) ([^\n]*)\n\s*Currently, ([\w\-.]+) is ([^\n]+)")
     });
     static FORGE_OLD: Lazy<Regex> =
         Lazy::new(|| regex(r"MissingModsException: Mod (\S+) \(([^)]+)\) requires \[([^\]]+)\]"));
@@ -436,7 +478,7 @@ fn dependencies(b: &mut Builder, all: &str) {
                 confidence: Confidence::High,
                 title: format!("缺少前置模組{}（{} 個模組需要）", quote(&name), list.len()),
                 detail: format!(
-                    "{names}都需要{}，但它沒有安裝或已被停用。請到「探索內容」安裝{}{suggestion}；若不需要這些模組，也可以停用它們。",
+                    "{names}都需要{}，但它沒有安裝、已被停用或無法載入。請到「探索內容」安裝{}{suggestion}；若不需要這些模組，也可以停用它們。",
                     quote(&name),
                     quote(&name)
                 ),
@@ -481,6 +523,29 @@ fn dependencies(b: &mut Builder, all: &str) {
             break;
         }
     }
+    for caps in NEO_BREAKS.captures_iter(all) {
+        let a = named_ref(index, &caps[1], None);
+        let other = named_ref(index, &caps[2], None);
+        let actions = [disable(&a), disable(&other)].into_iter().flatten().collect();
+        b.push(
+            format!("breaks:{}:{}", &caps[1], &caps[2]),
+            Finding {
+                kind: "incompatible_mods".into(),
+                confidence: Confidence::High,
+                title: format!("{}與{}不相容", quote(&a.name), quote(&other.name)),
+                detail: format!("{}不能和{}的 {} 版本一起使用（目前是 {}）。請停用其中一個，或換成相容的版本。", quote(&a.name), quote(&other.name), &caps[3], &caps[4]),
+                mods: vec![a, other],
+                evidence: vec![evidence(&caps[0])],
+                actions,
+            },
+        );
+    }
+    for caps in NEO_ISSUE.captures_iter(all) {
+        let requester = named_ref(index, &caps[1], None);
+        let state = caps[5].trim().trim_end_matches('.');
+        let present = (!state.contains("not installed")).then_some(state);
+        dependency_finding(b, requester, &caps[2], &caps[2], &caps[3], present, &caps[0]);
+    }
     for caps in FORGE_OLD.captures_iter(all) {
         let requester = named_ref(index, &caps[1], Some(&caps[2]));
         for dep in caps[3].split(',') {
@@ -522,6 +587,37 @@ fn duplicates(b: &mut Builder) {
                 ),
                 mods: files.iter().map(|f| mod_ref(f)).collect(),
                 evidence: files.iter().map(|f| f.file_name.clone()).collect(),
+                actions,
+            },
+        );
+    }
+}
+
+/// Duplicates the loader reported that the index did not already find.
+fn duplicates_logged(b: &mut Builder, all: &str) {
+    // Forge: `\tMod ID: 'x' from mod files: a.jar, b.jar`; NeoForge:
+    // `Mod x is present in multiple files: a.jar, b.jar`.
+    static LOGGED: Lazy<Regex> = Lazy::new(|| {
+        regex(r"(?m)(?:Mod ID: '([\w\-.]+)' from mod files: |Mod ([\w\-.]+) is present in multiple files: )([^\n]+)")
+    });
+    let index = b.ctx.index;
+    for caps in LOGGED.captures_iter(all) {
+        let id = caps.get(1).or(caps.get(2)).unwrap().as_str().to_lowercase();
+        let files: Vec<&ModFile> = caps[3]
+            .split(',')
+            .filter_map(|f| index.by_file_name(f.trim().rsplit(['/', '\\']).next().unwrap_or("")))
+            .collect();
+        let mods: Vec<ModRef> = files.iter().map(|f| mod_ref(f)).collect();
+        let actions = files.iter().skip(1).map(|f| FixAction::DisableMod { path: f.path.clone(), name: f.file_name.clone() }).collect();
+        b.push(
+            format!("dup:{id}"),
+            Finding {
+                kind: "duplicate_mods".into(),
+                confidence: Confidence::High,
+                title: format!("重複安裝了{}", quote(&id)),
+                detail: format!("載入器發現 {id} 在多個檔案裡（{}），請只保留一個。", caps[3].trim()),
+                mods,
+                evidence: vec![evidence(&caps[0])],
                 actions,
             },
         );
@@ -608,7 +704,7 @@ fn mod_loading(b: &mut Builder, all: &str) {
     static MOD_FILE: Lazy<Regex> = Lazy::new(|| regex(r"(?i)^\s*Mod File: (.+)$"));
     static FAILURE: Lazy<Regex> = Lazy::new(|| regex(r"(?i)^\s*Failure message: (.+)$"));
     static FAILED: Lazy<Regex> =
-        Lazy::new(|| regex(r"(?:ModLoadingException|LoadingFailedException)[^\n]*?:\s*(.+?) \(([\w\-]+)\) has failed to load correctly"));
+        Lazy::new(|| regex(r"(?m)^[^\n]*?(?:- |: |^\s*)([^\n:]+?) \(([\w\-.]+)\) (?:has failed to load correctly|has class loading errors|encountered an error (?:while dispatching|during|processing)|is missing a feature it requires)"));
     static ENTRYPOINT: Lazy<Regex> =
         Lazy::new(|| regex(r"Could not execute entrypoint stage '(\w+)' due to errors, provided by '([^']+)'"));
 
@@ -734,7 +830,10 @@ fn corrupted(b: &mut Builder, all: &str) {
     static MAIN: Lazy<Regex> = Lazy::new(|| {
         regex(r"(Could not find or load main class [\w.$]+|ClassNotFoundException: (?:net\.minecraft\.client\.main\.Main|cpw\.mods\.\S+|net\.fabricmc\.loader\.\S+|net\.minecraft\.launchwrapper\.Launch))")
     });
-    static INVALID: Lazy<Regex> = Lazy::new(|| regex(r"File (\S+\.jar) is not a valid mod file"));
+    // Forge/NeoForge `fml.modloading(issue).brokenfile.*` messages.
+    static INVALID: Lazy<Regex> = Lazy::new(|| {
+        regex(r"File (.+?\.(?:jar|zip)) (is not a valid mod file|is not a jar file|is a Fabric mod|is a Quilt mod|is a LiteLoader mod|is for Minecraft Forge or an older version of NeoForge|is for an old(?:er)? version of (?:Minecraft )?Forge|is an incompatible version of OptiFine|is a Bukkit[^\n]*? plugin|has an unrecognized FML mod-type)")
+    });
 
     let index = b.ctx.index;
     let lines: Vec<&str> = all.lines().collect();
@@ -767,14 +866,29 @@ fn corrupted(b: &mut Builder, all: &str) {
     for caps in INVALID.captures_iter(all) {
         let name = caps[1].rsplit(['/', '\\']).next().unwrap_or("").to_string();
         if let Some(file) = index.by_file_name(&name) {
+            if b.blamed().contains(&file.path) {
+                continue; // already listed, e.g. by the wrong loader check
+            }
             let target = mod_ref(file);
+            let reason = &caps[2];
+            let (title, detail) = if reason.contains("not a valid") || reason.contains("not a jar") || reason.contains("unrecognized") {
+                (
+                    format!("「{}」不是有效的模組", file.file_name),
+                    "載入器無法辨識這個檔案，可能已損毀或不是模組。請重新下載，或停用它。".to_string(),
+                )
+            } else {
+                (
+                    format!("「{}」不適用於這個載入器", file.file_name),
+                    format!("載入器回報這個檔案{}，無法載入。請下載這個實例載入器對應的版本，或停用它。", reason.replace("is a ", "是 ").replace("is for ", "是給 ").replace("is an ", "是 ")),
+                )
+            };
             b.push(
                 format!("corrupt:{}", file.path),
                 Finding {
                     kind: "invalid_mod".into(),
                     confidence: Confidence::Medium,
-                    title: format!("「{}」不是有效的模組", file.file_name),
-                    detail: "載入器無法辨識這個檔案，可能是其他載入器的模組或已損毀。請確認下載的版本，或停用它。".into(),
+                    title,
+                    detail,
                     mods: vec![target.clone()],
                     evidence: vec![evidence(&caps[0])],
                     actions: disable(&target).into_iter().collect(),

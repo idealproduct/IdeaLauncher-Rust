@@ -332,3 +332,78 @@ More details:
     let excerpt = log_excerpt(&Texts { latest_log: Some(log.into()), ..Default::default() }).unwrap();
     assert!(excerpt.contains("Loading Minecraft") && excerpt.contains("KnotClient.main"));
 }
+
+/// One sample per message format, copied from real logs on the developer's
+/// machine or built from the loaders' own message templates (Fabric Loader
+/// 0.20 `Messages.properties`, Forge 47 `ModSorter`, NeoForge FML 4/10
+/// `ModSorter` and `lang/en_us.json`).
+#[test]
+fn every_loader_message_format() {
+    let dir = setup();
+    fabric_jar(dir.path(), "rimulib.jar", "rimulib", "Rimulib", "com.rimu");
+    fabric_jar(dir.path(), "star.jar", "shooting_star_demo", "The Shooting Star (Demo)", "com.star");
+    fabric_jar(dir.path(), "rso.jar", "reeses-sodium-options", "Reese's Sodium Options", "me.flashyreese.rso");
+    fabric_jar(dir.path(), "a.jar", "moda", "Mod A", "com.a");
+    forge_jar(dir.path(), "jei-1.jar", "jei", "JEI", "mezz.jei.one");
+    forge_jar(dir.path(), "create.jar", "create", "Create", "com.simibubi.create");
+    forge_jar(dir.path(), "hotbar-fabric.jar", "hotbar", "Hotbar", "com.hotbar");
+
+    let cases: &[(&str, &str, &str)] = &[
+        // Fabric: wrong version, singular and plural (real logs).
+        ("\t - Mod 'Rimulib' (rimulib) 1.1.4+mc1.21.1 requires version 1.21.1 of 'Minecraft' (minecraft), but only the wrong version is present: 26.3!", "wrong_minecraft_version", "Rimulib"),
+        ("\t - Mod 'The Shooting Star (Demo)' (shooting_star_demo) 1.5.0-demo requires any version between 1.1.5 (inclusive) and 2- (exclusive) of mod 'Rimulib' (rimulib), but only the wrong versions are present: 1.1.4+mc1.21.11/1.1.4+mc26.3!", "dependency_version", "The Shooting Star (Demo)"),
+        // Fabric: missing by bare id, name with a quote (real log).
+        ("\t - Mod 'Reese's Sodium Options' (reeses-sodium-options) 2.2.4+mc26.2 requires version 0.9.2+mc26.2 of sodium, which is missing!", "missing_dependency", "Reese's Sodium Options"),
+        // Fabric: other `depends` outcomes and `breaks`.
+        ("\t - Mod 'Mod A' (moda) 1.0 requires any version of sodium, which can't be loaded due to other constraints!", "missing_dependency", "Mod A"),
+        ("\t - Mod 'Mod A' (moda) 1.0 requires any version of sodium, which is disabled for this environment (client/server only)!", "missing_dependency", "Mod A"),
+        ("\t - Mod 'Mod A' (moda) 1.0 is incompatible with any version of mod 'Rimulib' (rimulib), yet a conflicting version is present: 1.1.4!", "incompatible_mods", "Mod A"),
+        ("\t - Mod 'Mod A' (moda) 1.0 requires version 21 or later of 'OpenJDK 64-Bit Server VM' (java), but only the wrong version is present: 17!", "java_version", "Mod A"),
+        // Forge / NeoForge ModSorter.
+        ("\tMod ID: 'architectury', Requested by: 'create', Expected range: '[9.1.12,)', Actual version: '[MISSING]'", "missing_dependency", "Create"),
+        ("\tMod ID: 'minecraft', Requested by: 'create', Expected range: '[1.21.4]', Actual version: '1.21.1'", "wrong_minecraft_version", "Create"),
+        ("\tMod 'create' is incompatible with 'jei', versions: '[19,)'; Version found: '19.2'", "incompatible_mods", "Create"),
+        ("\tMod ID: 'jei' from mod files: jei-1.jar, jei-2.jar", "duplicate_mods", "JEI"),
+        // NeoForge translated loading issues (formatting codes included).
+        ("\t- Mod §ecreate§r requires §6flywheel§r §o1.0 or above§r\n§7Currently, §6flywheel§r§7 is §onot installed", "missing_dependency", "Create"),
+        ("Mod create is present in multiple files: create.jar, create-old.jar", "duplicate_mods", "Create"),
+        ("\t- Create (create) has failed to load correctly\n\tjava.lang.NullPointerException: x", "mod_load_error", "Create"),
+        ("[main/WARN]: Skipping jar. File mods\\hotbar-fabric.jar is a Fabric mod and cannot be loaded", "invalid_mod", "Hotbar"),
+    ];
+    for (log, kind, name) in cases {
+        let texts = Texts { latest_log: Some(log.to_string()), ..Default::default() };
+        let index = ModIndex::build(dir.path());
+        let ctx = Context {
+            index: &index,
+            // The loader check is filtered out below; Forge for the broken-file message.
+            loader: if *kind == "invalid_mod" { Loader::Forge } else { Loader::Vanilla },
+            minecraft_version: "1.21.1",
+            java_major: 17,
+            max_memory: 4096,
+            total_memory_mb: 16384,
+            exit_code: Some(1),
+        };
+        let findings: Vec<_> = analyze(&ctx, &texts).findings.into_iter().filter(|f| f.kind != "wrong_loader").collect();
+        let hit = findings.iter().find(|f| f.kind == *kind);
+        assert!(hit.is_some(), "{log}\n→ expected {kind}, got {:?}", findings.iter().map(|f| (&f.kind, &f.title)).collect::<Vec<_>>());
+        let hit = hit.unwrap();
+        assert!(
+            hit.mods.iter().any(|m| m.name == *name) || hit.title.contains(name),
+            "{log}\n→ {kind} should name {name}: {} {:?}",
+            hit.title,
+            hit.mods
+        );
+    }
+}
+
+/// `recommends` lines and loader warnings are not crashes.
+#[test]
+fn optional_messages_are_ignored() {
+    let dir = setup();
+    let log = " - Mod 'LambDynamicLights' (lambdynlights) 4.13.0+26.3 recommends version 21.0.0-beta.1 or later of modmenu, which is missing!
+ - 'Minecraft' (minecraft) 26.3 recommends any version after 15.0.0-beta.6 of Fabulously Optimized, which is missing!
+\tMod 'a' conflicts with any version of mod 'b', which is present with the following version: 1!";
+    let findings = run(dir.path(), Loader::Fabric, Texts { latest_log: Some(log.into()), ..Default::default() });
+    assert_eq!(findings.len(), 1);
+    assert_eq!(findings[0].kind, "unknown");
+}
