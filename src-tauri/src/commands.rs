@@ -1,0 +1,316 @@
+//! Tauri commands. Names mirror the former Electron IPC channels
+//! (`auth:getAccounts` → `auth_get_accounts`, ...).
+
+use crate::restricted::RestrictedBrowser;
+use idea_core::auth::AccountSummary;
+use idea_core::content::service::{
+    EnqueueInstancePayload, EnqueuePackPayload, InstallContentPayload, SelectResult, TaskRef,
+};
+use idea_core::content::settings::DownloadSettings;
+use idea_core::content::types::*;
+use idea_core::instances::{InstanceSummary, UpdateInstancePayload};
+use idea_core::launcher::{GlobalSettings, GpuAdapterSummary, InstanceProcessState, Loader};
+use idea_core::logs::{LauncherLog, LogLevel};
+use idea_core::Core;
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use tauri::{AppHandle, State};
+use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_opener::OpenerExt;
+
+type CmdResult<T> = Result<T, String>;
+
+fn err(error: anyhow::Error) -> String {
+    format!("{error:#}")
+}
+
+#[derive(Serialize)]
+pub struct Success {
+    success: bool,
+}
+const OK: Success = Success { success: true };
+
+// ----------------------------------------------------------------- logs --
+
+#[tauri::command]
+pub fn logs_list(core: State<'_, Core>) -> Vec<LauncherLog> {
+    core.logs.snapshot()
+}
+
+#[tauri::command]
+pub fn logs_renderer(core: State<'_, Core>, message: String, level: Option<String>) {
+    let level = match level.as_deref() {
+        Some("info") => LogLevel::Info,
+        Some("warn") => LogLevel::Warn,
+        _ => LogLevel::Error,
+    };
+    let message: String = message.chars().take(16000).collect();
+    core.logs.write(message, "介面", level, None);
+}
+
+// ----------------------------------------------------------------- auth --
+
+#[tauri::command]
+pub async fn auth_microsoft(app: AppHandle, core: State<'_, Core>) -> CmdResult<Option<AccountSummary>> {
+    core.logs.info("開始 Microsoft 帳號登入", "帳號");
+    let opener = move |url: &str| -> anyhow::Result<()> {
+        app.opener().open_url(url, None::<&str>).map_err(|e| anyhow::anyhow!("無法開啟瀏覽器：{e}"))
+    };
+    let account = match core.accounts.microsoft.login(&opener).await {
+        Ok(account) => account,
+        Err(error) => {
+            core.logs.error(format!("{error:#}"), "帳號");
+            return Err(err(error));
+        }
+    };
+    let xuid = account.xbox_xuid.clone();
+    core.accounts.add(account).map_err(err)?;
+    core.logs.info("Microsoft 帳號登入完成", "帳號");
+    Ok(core.accounts.accounts().into_iter().find(|a| a.xbox_xuid == xuid))
+}
+
+#[tauri::command]
+pub async fn auth_get_accounts(core: State<'_, Core>) -> CmdResult<Vec<AccountSummary>> {
+    if let Err(error) = core.accounts.valid_selected().await {
+        core.logs.warn(format!("{error:#}"), "帳號");
+    }
+    Ok(core.accounts.accounts())
+}
+
+#[tauri::command]
+pub fn auth_get_selected_account(core: State<'_, Core>) -> Option<String> {
+    core.accounts.selected_id()
+}
+
+#[tauri::command]
+pub fn auth_set_selected_account(core: State<'_, Core>, xuid: String) -> CmdResult<Vec<AccountSummary>> {
+    core.accounts.set_selected(&xuid).map_err(err)
+}
+
+#[tauri::command]
+pub async fn auth_logout(core: State<'_, Core>, xuid: String) -> CmdResult<Vec<AccountSummary>> {
+    core.accounts.remove(&xuid).await.map_err(err)
+}
+
+// ------------------------------------------------------------ instances --
+
+#[tauri::command]
+pub async fn get_minecraft_versions(core: State<'_, Core>) -> CmdResult<Value> {
+    Ok(match idea_core::version::get_version_list(None).await {
+        Ok(list) => json!({ "success": true, "data": list.versions }),
+        Err(error) => {
+            core.logs.error(format!("Failed to fetch versions: {error:#}"), "啟動器");
+            json!({ "success": false, "data": [], "error": format!("{error:#}") })
+        }
+    })
+}
+
+#[tauri::command]
+pub async fn get_gpus() -> Vec<GpuAdapterSummary> {
+    idea_core::gpu::gpu_adapters().await
+}
+
+#[tauri::command]
+pub async fn get_instances(core: State<'_, Core>) -> CmdResult<Vec<InstanceSummary>> {
+    Ok(core.instances.list().await)
+}
+
+#[tauri::command]
+pub async fn open_instance_directory(core: State<'_, Core>, instance_id: String) -> CmdResult<()> {
+    core.instances.open_directory(&instance_id).await.map_err(|e| format!("無法開啟實例資料夾：{e:#}"))
+}
+
+#[tauri::command]
+pub async fn update_instance(core: State<'_, Core>, payload: UpdateInstancePayload) -> CmdResult<InstanceSummary> {
+    core.instances.update(payload).await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn launch_instance(core: State<'_, Core>, instance_id: String) -> CmdResult<Success> {
+    core.instances.launch(&instance_id).await.map_err(err)?;
+    Ok(OK)
+}
+
+#[tauri::command]
+pub async fn stop_instance(core: State<'_, Core>, instance_id: String) -> CmdResult<Success> {
+    core.instances.stop(&instance_id).await.map_err(err)?;
+    Ok(OK)
+}
+
+#[tauri::command]
+pub fn get_process_states(core: State<'_, Core>) -> Vec<InstanceProcessState> {
+    core.instances.processes.states()
+}
+
+#[tauri::command]
+pub async fn get_global_settings(core: State<'_, Core>) -> CmdResult<GlobalSettings> {
+    core.instances.settings.read().await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn save_global_settings(core: State<'_, Core>, settings: GlobalSettings) -> CmdResult<GlobalSettings> {
+    core.instances.settings.save(settings).await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn delete_instance(core: State<'_, Core>, instance_id: String, delete_files: Option<bool>) -> CmdResult<Success> {
+    core.instances.delete(&instance_id, delete_files == Some(true)).await.map_err(err)?;
+    Ok(OK)
+}
+
+#[tauri::command]
+pub async fn instances_enqueue(core: State<'_, Core>, payload: EnqueueInstancePayload) -> CmdResult<TaskRef> {
+    core.content.enqueue_instance(payload).await.map_err(err)
+}
+
+// ------------------------------------------------------------ downloads --
+
+#[tauri::command]
+pub fn downloads_list(core: State<'_, Core>) -> Vec<DownloadTask> {
+    core.content.downloads()
+}
+
+#[tauri::command]
+pub async fn downloads_cancel(core: State<'_, Core>, id: String) -> CmdResult<()> {
+    core.content.cancel(&id).await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn downloads_set_concurrency(core: State<'_, Core>, value: usize) -> CmdResult<DownloadSettings> {
+    core.content.set_concurrency(value).await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn downloads_settings(core: State<'_, Core>) -> CmdResult<DownloadSettings> {
+    core.content.download_settings().await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn downloads_choose_directory(app: AppHandle, core: State<'_, Core>) -> CmdResult<DownloadSettings> {
+    let current = core.content.download_settings().await.map_err(err)?;
+    let picked = app
+        .dialog()
+        .file()
+        .set_title("選擇下載資料夾")
+        .set_directory(&current.directory)
+        .blocking_pick_folder();
+    match picked.and_then(|p| p.into_path().ok()) {
+        Some(path) => core.content.save_directory(&path.to_string_lossy()).await.map_err(err),
+        None => Ok(current),
+    }
+}
+
+#[tauri::command]
+pub async fn downloads_reset_directory(core: State<'_, Core>) -> CmdResult<DownloadSettings> {
+    core.content.reset_directory().await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn downloads_open_directory(core: State<'_, Core>, id: Option<String>) -> CmdResult<()> {
+    core.content.open_directory(id.as_deref()).await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn downloads_open_restricted(
+    core: State<'_, Core>,
+    browser: State<'_, RestrictedBrowser>,
+    id: String,
+) -> CmdResult<()> {
+    let (task, directory) = core.content.restricted_target(&id).await.map_err(err)?;
+    browser.open(&task, directory).map_err(err)
+}
+
+#[tauri::command]
+pub async fn downloads_select_files(app: AppHandle, core: State<'_, Core>, id: String) -> CmdResult<SelectResult> {
+    let default = core.content.download_settings().await.map_err(err)?.directory;
+    let picked = app
+        .dialog()
+        .file()
+        .set_title("一次選取已下載的 CurseForge 檔案")
+        .set_directory(default)
+        .blocking_pick_files();
+    let paths: Vec<_> = picked.unwrap_or_default().into_iter().filter_map(|p| p.into_path().ok()).collect();
+    if paths.is_empty() {
+        return Ok(SelectResult { matched: 0, rejected: vec![] });
+    }
+    core.content.select_files(&id, paths).await.map_err(err)
+}
+
+// -------------------------------------------------------------- content --
+
+#[derive(Serialize)]
+pub struct Configured {
+    configured: bool,
+}
+
+#[tauri::command]
+pub fn content_configured(core: State<'_, Core>) -> Configured {
+    Configured { configured: core.content.configured() }
+}
+
+#[tauri::command]
+pub async fn content_search(core: State<'_, Core>, query: ContentSearch) -> CmdResult<ContentPage<ContentProject>> {
+    core.content.search(query).await.map_err(err)
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FilesPayload {
+    project_id: u64,
+    index: Option<u32>,
+    game_version: Option<String>,
+    loader: Option<Loader>,
+}
+
+#[tauri::command]
+pub async fn content_files(core: State<'_, Core>, payload: FilesPayload) -> CmdResult<ContentPage<ContentFile>> {
+    core.content
+        .files(payload.project_id, payload.index, payload.game_version, payload.loader)
+        .await
+        .map_err(err)
+}
+
+#[tauri::command]
+pub async fn content_open_project(app: AppHandle, core: State<'_, Core>, project_id: u64) -> CmdResult<()> {
+    let url = core.content.project_url(project_id).await.map_err(err)?;
+    app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn content_install(core: State<'_, Core>, payload: InstallContentPayload) -> CmdResult<TaskRef> {
+    core.content.install(payload).await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn content_enqueue_pack(core: State<'_, Core>, payload: EnqueuePackPayload) -> CmdResult<TaskRef> {
+    core.content.enqueue_pack(payload).await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn content_prepare_pack(app: AppHandle, core: State<'_, Core>) -> CmdResult<Option<PackPreview>> {
+    let picked = app
+        .dialog()
+        .file()
+        .set_title("匯入外部模組包")
+        .add_filter("Minecraft 模組包", &["zip", "mrpack"])
+        .blocking_pick_file();
+    let Some(path) = picked.and_then(|p| p.into_path().ok()) else { return Ok(None) };
+    core.content.prepare_pack(&path).await.map(Some).map_err(err)
+}
+
+#[tauri::command]
+pub async fn content_discard_pack(core: State<'_, Core>, token: String) -> CmdResult<()> {
+    core.content.discard_pack(&token).await;
+    Ok(())
+}
+
+#[derive(Deserialize)]
+pub struct ImportPayload {
+    token: String,
+    name: String,
+}
+
+#[tauri::command]
+pub async fn content_import_pack(core: State<'_, Core>, payload: ImportPayload) -> CmdResult<TaskRef> {
+    core.content.import_pack(&payload.token, &payload.name).await.map_err(err)
+}

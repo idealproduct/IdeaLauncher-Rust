@@ -1,0 +1,82 @@
+// Tauri implementation of the `window.api` bridge the UI used under Electron.
+// Command names mirror the old IPC channels; see src-tauri/src/commands.rs.
+import { invoke } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
+
+type Callback<T> = (value: T) => void;
+
+function subscribe<T>(event: string, callback: Callback<T>): () => void {
+  let disposed = false;
+  let unlisten: UnlistenFn | undefined;
+  void listen<T>(event, (e) => callback(e.payload)).then((fn) => {
+    if (disposed) fn();
+    else unlisten = fn;
+  });
+  return () => {
+    disposed = true;
+    unlisten?.();
+  };
+}
+
+// Tauri rejects with the Rust error string; keep `Error` semantics for the UI.
+async function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+  try {
+    return await invoke<T>(command, args);
+  } catch (error) {
+    throw error instanceof Error ? error : new Error(String(error));
+  }
+}
+
+const api: Window["api"] = {
+  getLogs: () => call("logs_list"),
+  writeLog: (message, level) => call("logs_renderer", { message, level }),
+  onLogsChanged: (cb) => subscribe("logs:changed", cb),
+
+  loginMicrosoft: () => call("auth_microsoft"),
+  getAccounts: () => call("auth_get_accounts"),
+  getSelectedAccount: () => call("auth_get_selected_account"),
+  setSelectedAccount: (xuid) => call("auth_set_selected_account", { xuid }),
+  logout: (xuid) => call("auth_logout", { xuid }),
+
+  getMinecraftVersions: () => call("get_minecraft_versions"),
+  getGpuAdapters: () => call("get_gpus"),
+  getInstances: () => call("get_instances"),
+  openInstanceDirectory: (instanceId) => call("open_instance_directory", { instanceId }),
+  updateInstance: (payload) => call("update_instance", { payload }),
+  launchInstance: (instanceId) => call("launch_instance", { instanceId }),
+  stopInstance: (instanceId) => call("stop_instance", { instanceId }),
+  getProcessStates: () => call("get_process_states"),
+  onProcessState: (cb) => subscribe("instance-process-state", cb),
+  getGlobalSettings: () => call("get_global_settings"),
+  saveGlobalSettings: (settings) => call("save_global_settings", { settings }),
+  deleteInstance: (instanceId, deleteFiles = false) =>
+    call("delete_instance", { instanceId, deleteFiles }),
+  createInstance: (payload) => call("instances_enqueue", { payload }),
+  onInstanceInstallProgress: (cb) => subscribe("install-progress", cb),
+  onInstanceLog: (cb) => subscribe("instance-log", cb),
+
+  getDownloads: () => call("downloads_list"),
+  cancelDownload: (id) => call("downloads_cancel", { id }),
+  setDownloadConcurrency: (value) => call("downloads_set_concurrency", { value }),
+  getDownloadSettings: () => call("downloads_settings"),
+  chooseDownloadDirectory: () => call("downloads_choose_directory"),
+  resetDownloadDirectory: () => call("downloads_reset_directory"),
+  openDownloadDirectory: (id) => call("downloads_open_directory", { id }),
+  openRestrictedDownloads: (id) => call("downloads_open_restricted", { id }),
+  selectDownloadFiles: (id) => call("downloads_select_files", { id }),
+  onDownloadsChanged: (cb) => subscribe("downloads:changed", cb),
+
+  enqueuePack: (payload) => call("content_enqueue_pack", { payload }),
+  getContentConfiguration: () => call("content_configured"),
+  searchContent: (query) => call("content_search", { query }),
+  getContentFiles: (payload) => call("content_files", { payload }),
+  openContentProject: (projectId) => call("content_open_project", { projectId }),
+  installContent: (payload) => call("content_install", { payload }),
+  preparePack: () => call("content_prepare_pack"),
+  discardPack: (token) => call("content_discard_pack", { token }),
+  importPack: (payload) => call("content_import_pack", { payload }),
+};
+
+window.api = api;
+
+export default api;

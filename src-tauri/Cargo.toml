@@ -1,0 +1,29 @@
+[package]
+name = "idealauncher"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "IdeaLauncher – a Minecraft launcher (Tauri shell)"
+default-run = "idealauncher"
+
+[lib]
+name = "idealauncher_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+idea-core = { path = "../crates/idea-core" }
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+serde.workspace = true
+serde_json.workspace = true
+anyhow.workspace = true
+tokio.workspace = true
+log.workspace = true
+url.workspace = true
+uuid.workspace = true
+urlencoding.workspace = true

@@ -1,0 +1,41 @@
+{
+  "name": "idealauncher",
+  "version": "1.0.2",
+  "private": true,
+  "description": "A Minecraft launcher built with Tauri (Rust) and React.",
+  "author": "denzi",
+  "homepage": "https://github.com/idealproduct/IdeaLauncher",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit -p tsconfig.json && vite build",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "tauri": "tauri",
+    "app:dev": "tauri dev",
+    "app:build": "tauri build",
+    "test:rust": "cargo test --workspace"
+  },
+  "dependencies": {
+    "@ant-design/icons": "^6.3.2",
+    "@mantine/core": "^9.5.0",
+    "@tabler/icons-react": "^3.45.0",
+    "@tauri-apps/api": "^2.9.0",
+    "@tauri-apps/plugin-dialog": "^2.4.0",
+    "@tauri-apps/plugin-opener": "^2.5.0",
+    "antd": "^6.5.2",
+    "react": "^19.2.1",
+    "react-dom": "^19.2.1",
+    "react-router-dom": "^7.18.2"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.3",
+    "@tauri-apps/cli": "^2.9.0",
+    "@types/node": "^22.19.1",
+    "@types/react": "^19.2.7",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^5.1.1",
+    "tailwindcss": "^4.3.3",
+    "typescript": "^5.9.3",
+    "vite": "^7.2.6"
+  }
+}

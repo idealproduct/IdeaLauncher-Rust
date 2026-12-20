@@ -1,0 +1,75 @@
+mod commands;
+mod restricted;
+
+use idea_core::events::EventSink;
+use idea_core::paths::LauncherPaths;
+use idea_core::Core;
+use tauri::{AppHandle, Emitter, Manager};
+
+/// Forwards core events to every webview, like `webContents.send` did.
+struct TauriSink(AppHandle);
+
+impl EventSink for TauriSink {
+    fn emit_json(&self, event: &str, payload: serde_json::Value) {
+        if let Some(window) = self.0.get_webview_window("main") {
+            let _ = window.emit(event, payload);
+        }
+    }
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
+        .setup(|app| {
+            let core = Core::new(LauncherPaths::default_paths(), std::sync::Arc::new(TauriSink(app.handle().clone())));
+            let browser = restricted::RestrictedBrowser::new(app.handle().clone(), core.clone());
+            let hook_browser = browser.clone();
+            core.content.set_finish_hook(std::sync::Arc::new(move |task_id: &str| hook_browser.finish(task_id)));
+            app.manage(core);
+            app.manage(browser);
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            commands::logs_list,
+            commands::logs_renderer,
+            commands::auth_microsoft,
+            commands::auth_get_accounts,
+            commands::auth_get_selected_account,
+            commands::auth_set_selected_account,
+            commands::auth_logout,
+            commands::get_minecraft_versions,
+            commands::get_gpus,
+            commands::get_instances,
+            commands::open_instance_directory,
+            commands::update_instance,
+            commands::launch_instance,
+            commands::stop_instance,
+            commands::get_process_states,
+            commands::get_global_settings,
+            commands::save_global_settings,
+            commands::delete_instance,
+            commands::instances_enqueue,
+            commands::downloads_list,
+            commands::downloads_cancel,
+            commands::downloads_set_concurrency,
+            commands::downloads_settings,
+            commands::downloads_choose_directory,
+            commands::downloads_reset_directory,
+            commands::downloads_open_directory,
+            commands::downloads_open_restricted,
+            commands::downloads_select_files,
+            commands::content_enqueue_pack,
+            commands::content_configured,
+            commands::content_search,
+            commands::content_files,
+            commands::content_open_project,
+            commands::content_install,
+            commands::content_prepare_pack,
+            commands::content_discard_pack,
+            commands::content_import_pack,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running IdeaLauncher");
+}

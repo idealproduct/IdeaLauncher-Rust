@@ -1,0 +1,707 @@
+import InstanceImage from "../components/InstanceImage";
+import { openLogs } from "../components/LogWindow";
+import { useState, useEffect } from "react";
+import {
+  ArrowLeftOutlined,
+  FileTextOutlined,
+  FolderOpenOutlined,
+  SaveOutlined,
+} from "@ant-design/icons";
+import {
+  Alert,
+  Button,
+  Checkbox,
+  Form,
+  Input,
+  Modal,
+  Popconfirm,
+  Radio,
+  Select,
+  message,
+} from "antd";
+import type { MinecraftVersion } from "../window-api";
+import LaunchSettingsFields from "../components/LaunchSettingsFields";
+import ProcessStatus from "../components/ProcessStatus";
+import { useProcessStates } from "../hooks/useProcessStates";
+import { useDownloads } from "../hooks/useDownloads";
+import {
+  isProcessActive,
+  resolveLaunchSettings,
+  validateLaunchSettings,
+  type GlobalSettings,
+  type SettingKey,
+} from "../../../shared/launcher";
+
+type Instance = Awaited<ReturnType<typeof window.api.getInstances>>[number];
+type GpuAdapter = Awaited<ReturnType<typeof window.api.getGpuAdapters>>[number];
+export default function Instances(): React.JSX.Element {
+  const { tasks } = useDownloads();
+  const completedInstalls = tasks
+    .filter((task) => task.status === "complete" && task.instanceId)
+    .map((task) => task.id)
+    .join(",");
+
+  // 定義控制新增 Instance 介面（Modal）開關的狀態
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [versions, setVersions] = useState<MinecraftVersion[]>([]);
+  const [selectedVersion, setSelectedVersion] = useState<string | null>(null);
+  const [versionType, setVersionType] = useState<"release" | "snapshot">(
+    "release",
+  );
+  const [selectedLoader, setSelectedLoader] = useState<
+    "vanilla" | "forge" | "fabric" | "neoforge"
+  >("vanilla");
+  const [isInstalling, setIsInstalling] = useState(false);
+  const [instanceName, setInstanceName] = useState<string>("");
+  const [instances, setInstances] = useState<Instance[]>([]);
+  const [gpuAdapters, setGpuAdapters] = useState<GpuAdapter[]>([]);
+  const [isLoadingInstances, setIsLoadingInstances] = useState(true);
+  const [selectedInstance, setSelectedInstance] = useState<Instance | null>(
+    null,
+  );
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [editingName, setEditingName] = useState("");
+  const [editingMinMemory, setEditingMinMemory] = useState(1024);
+  const [editingMaxMemory, setEditingMaxMemory] = useState(4096);
+  const [editingJvmArgs, setEditingJvmArgs] = useState("");
+  const [editingJavaPath, setEditingJavaPath] = useState("");
+  const [editingGpuAdapter, setEditingGpuAdapter] = useState<
+    string | undefined
+  >(undefined);
+  const [inheritedSettings, setInheritedSettings] = useState<SettingKey[]>([]);
+  const [globalSettings, setGlobalSettings] = useState<GlobalSettings>();
+  const [settingsLoadError, setSettingsLoadError] = useState("");
+  const [editingOfflineMode, setEditingOfflineMode] = useState(false);
+  const [editingOfflineUsername, setEditingOfflineUsername] = useState("");
+  const [isSavingSettings, setIsSavingSettings] = useState(false);
+  const [isDeletingInstance, setIsDeletingInstance] = useState(false);
+  const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
+  const [pendingLaunches, setPendingLaunches] = useState<string[]>([]);
+  const {
+    states: processStates,
+    loading: processesLoading,
+    error: processesError,
+  } = useProcessStates();
+  const fetchInstances = async (): Promise<void> => {
+    try {
+      setInstances(await window.api.getInstances());
+    } catch (error) {
+      console.error("Failed to load instances in renderer:", error);
+      message.error("無法載入 Instance 清單");
+    } finally {
+      setIsLoadingInstances(false);
+    }
+  };
+  useEffect(() => {
+    void fetchInstances();
+  }, [completedInstalls]);
+
+  useEffect(() => {
+    async function fetchVersions(): Promise<void> {
+      try {
+        // 透過 preload 暴露的 api 取得資料
+        const result = await window.api.getMinecraftVersions();
+        if (result.success) {
+          const data = result.data;
+          setVersions(data);
+        }
+      } catch (error) {
+        console.error("Failed to load versions in renderer:", error);
+      }
+    }
+
+    void fetchVersions();
+    void Promise.resolve().then(fetchInstances);
+    void window.api
+      .getGpuAdapters()
+      .then(setGpuAdapters)
+      .catch((error: unknown) => {
+        console.error("Failed to load GPU adapters in renderer:", error);
+        message.error("無法載入 GPU 清單");
+      });
+  }, []);
+
+  // 點擊「新增 Instance」按鈕時開啟
+  const showModal = (): void => {
+    setIsModalOpen(true);
+  };
+
+  // 點擊確定或取消時關閉
+  const handleCancel = (): void => {
+    setIsModalOpen(false);
+  };
+
+  const handleOk = async (): Promise<void> => {
+    // 這裡可以處理送出新增 Instance 的邏輯
+    if (!instanceName.trim() || !selectedVersion) {
+      message.warning("請輸入 Instance 名稱並選擇 Minecraft 版本");
+      return;
+    }
+
+    setIsInstalling(true);
+    try {
+      await window.api.createInstance({
+        name: instanceName,
+        version: selectedVersion,
+        loader: selectedLoader,
+      });
+      await fetchInstances();
+      message.success("已加入背景安裝，可至下載中心查看進度");
+      setIsModalOpen(false);
+    } catch (error) {
+      message.error(
+        error instanceof Error ? error.message : "安裝 Minecraft 失敗",
+      );
+    } finally {
+      setIsInstalling(false);
+    }
+  };
+
+  const openInstanceSettings = (instance: Instance): void => {
+    setSelectedInstance(instance);
+    setEditingName(instance.name);
+    setEditingMinMemory(instance.minMemory);
+    setEditingMaxMemory(instance.maxMemory);
+    setEditingJvmArgs(instance.jvmArgs.join("\n"));
+    setEditingJavaPath(instance.javaPathOverride ?? "");
+    setEditingGpuAdapter(instance.gpuAdapter);
+    setInheritedSettings(instance.inheritedSettings);
+    setGlobalSettings(undefined);
+    setSettingsLoadError("");
+    void window.api
+      .getGlobalSettings()
+      .then(setGlobalSettings)
+      .catch((error: unknown) => {
+        setSettingsLoadError(
+          error instanceof Error ? error.message : "無法載入全域設定",
+        );
+      });
+    setEditingOfflineMode(instance.offlineMode);
+    setEditingOfflineUsername(instance.offlineUsername ?? "");
+    setIsSettingsOpen(true);
+  };
+
+  const handleLaunch = async (instanceId: string): Promise<void> => {
+    setPendingLaunches((current) => [...current, instanceId]);
+    try {
+      await window.api.launchInstance(instanceId);
+      message.success("Minecraft 已啟動");
+    } catch (error) {
+      message.error(
+        error instanceof Error ? error.message : "啟動 Minecraft 失敗",
+      );
+    } finally {
+      setPendingLaunches((current) =>
+        current.filter((id) => id !== instanceId),
+      );
+    }
+  };
+
+  const handleStop = async (instanceId: string): Promise<void> => {
+    try {
+      await window.api.stopInstance(instanceId);
+      message.info("已送出強制停止要求");
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : "停止遊戲失敗");
+    }
+  };
+
+  const processControls = (instanceId: string): React.JSX.Element => {
+    const state = processStates[instanceId];
+    return isProcessActive(state) ? (
+      <Popconfirm
+        title="強制停止遊戲？"
+        description="未儲存的遊戲進度將會遺失。"
+        okText="強制停止"
+        cancelText="取消"
+        onConfirm={() => handleStop(instanceId)}
+        disabled={state?.status === "stopping"}
+      >
+        <Button danger loading={state?.status === "stopping"}>
+          強制停止
+        </Button>
+      </Popconfirm>
+    ) : (
+      <Button
+        type="primary"
+        loading={pendingLaunches.includes(instanceId)}
+        disabled={processesLoading || !!processesError}
+        onClick={() => void handleLaunch(instanceId)}
+      >
+        啟動遊戲
+      </Button>
+    );
+  };
+
+  const handleSaveSettings = async (): Promise<void> => {
+    if (!selectedInstance || !editingName.trim()) {
+      message.warning("請輸入 Instance 名稱");
+      return;
+    }
+    setIsSavingSettings(true);
+    try {
+      const payload = {
+        id: selectedInstance.id,
+        name: editingName,
+        minMemory: editingMinMemory,
+        maxMemory: editingMaxMemory,
+        jvmArgs: editingJvmArgs
+          .split(/\r?\n/)
+          .map((arg) => arg.trim())
+          .filter(Boolean),
+        javaPathOverride: editingJavaPath.trim() || undefined,
+        gpuAdapter: editingGpuAdapter,
+        offlineMode: editingOfflineMode,
+        offlineUsername: editingOfflineUsername.trim() || undefined,
+        inheritedSettings,
+      };
+      validateLaunchSettings(payload);
+      if (globalSettings)
+        validateLaunchSettings(resolveLaunchSettings(payload, globalSettings));
+      await window.api.updateInstance(payload);
+      await fetchInstances();
+      setIsSettingsOpen(false);
+      message.success("Instance 設定已儲存");
+    } catch (error) {
+      message.error(
+        error instanceof Error ? error.message : "儲存 Instance 設定失敗",
+      );
+    } finally {
+      setIsSavingSettings(false);
+    }
+  };
+
+  const handleDeleteInstance = async (deleteFiles: boolean): Promise<void> => {
+    if (!selectedInstance) return;
+
+    setIsDeletingInstance(true);
+    try {
+      await window.api.deleteInstance(selectedInstance.id, deleteFiles);
+      await fetchInstances();
+      setIsSettingsOpen(false);
+      setIsDeleteConfirmOpen(false);
+      setSelectedInstance(null);
+      message.success("Instance 已刪除");
+    } catch (error) {
+      message.error(
+        error instanceof Error ? error.message : "刪除 Instance 失敗",
+      );
+    } finally {
+      setIsDeletingInstance(false);
+    }
+  };
+
+  const confirmDeleteInstance = (): void => {
+    setIsDeleteConfirmOpen(true);
+  };
+
+  const filteredVersions = versions.filter((v) => v.type === versionType);
+
+  return (
+    <main className="instances-page launcher-page text-slate-100 p-6">
+      {processesError && <Alert showIcon type="error" title={processesError} />}
+      <div hidden={isSettingsOpen}>
+        {/* <!-- 頁面標題 --> */}
+        <header className="relative mb-6 flex items-start justify-between">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight">我的遊戲實例</h1>
+            <p className="text-slate-400 text-sm">
+              管理你的 Minecraft 世界，選擇實例即可調整設定。
+            </p>
+          </div>
+          <div className="instance-actions relative flex items-start gap-2">
+            <button
+              type="button"
+              onClick={() => openLogs()}
+              className="flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-lg shadow-indigo-500/20 transition-all hover:bg-indigo-500 active:scale-95"
+            >
+              <FileTextOutlined className="h-4 w-4" />
+              開啟日誌
+            </button>
+            <button
+              onClick={showModal}
+              className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-lg shadow-indigo-500/20 transition-all hover:bg-indigo-500 active:scale-95 flex items-center gap-2"
+            >
+              <svg
+                className="h-4 w-4"
+                fill="none"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeWidth="2"
+                  d="M12 4v16m8-8H4"
+                />
+              </svg>
+              新增 Instance
+            </button>
+          </div>
+        </header>
+
+        {/* <!-- Card Grid 容器 --> */}
+        {isLoadingInstances ? (
+          <p className="py-12 text-center text-sm text-slate-400">
+            載入 Instance 中...
+          </p>
+        ) : instances.length === 0 ? (
+          <div className="rounded-xl border border-dashed border-slate-700 px-6 py-12 text-center">
+            <p className="text-sm text-slate-400">目前沒有 Instance</p>
+            <p className="mt-1 text-xs text-slate-500">
+              點擊右上角「新增 Instance」開始建立。
+            </p>
+          </div>
+        ) : (
+          <div className="instance-grid">
+            {instances.map((instance) => (
+              <article
+                key={instance.id}
+                className="group relative flex min-h-52 cursor-pointer flex-col justify-between overflow-hidden rounded-xl border border-slate-800 bg-slate-800/50 p-5 transition-all duration-300 hover:-translate-y-1 hover:border-slate-700 hover:shadow-xl hover:shadow-indigo-500/10"
+                onClick={() => openInstanceSettings(instance)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" || event.key === " ")
+                    openInstanceSettings(instance);
+                }}
+                role="button"
+                tabIndex={0}
+              >
+                <div>
+                  <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-indigo-600/20 text-indigo-400 transition-colors group-hover:bg-indigo-600 group-hover:text-white">
+                    <InstanceImage icon={instance.icon} name={instance.name} />
+                  </div>
+                  <div className="flex items-start justify-between gap-3">
+                    <h2
+                      className="min-w-0 truncate text-lg font-semibold text-white"
+                      title={instance.name}
+                    >
+                      {instance.name}
+                    </h2>
+                    <ProcessStatus state={processStates[instance.id]} />
+                  </div>
+                  <dl className="mt-3 space-y-1 text-sm text-slate-400">
+                    <div className="flex justify-between gap-4">
+                      <dt>Minecraft</dt>
+                      <dd className="text-slate-200">
+                        {instance.minecraftVersion}
+                      </dd>
+                    </div>
+                    <div className="flex justify-between gap-4">
+                      <dt>Loader</dt>
+                      <dd className="capitalize text-slate-200">
+                        {instance.loader}
+                      </dd>
+                    </div>
+                    <div className="flex justify-between gap-4">
+                      <dt>Java</dt>
+                      <dd className="text-slate-200">
+                        {instance.javaMajorVersion}{" "}
+                        {instance.javaPathOverride ? "(覆寫)" : "(自動)"}
+                      </dd>
+                    </div>
+                    <div className="flex justify-between gap-4">
+                      <dt>模式</dt>
+                      <dd className="text-slate-200">
+                        {instance.offlineMode ? "離線" : "線上"}
+                      </dd>
+                    </div>
+                  </dl>
+                </div>
+                <div className="mt-6 flex items-center justify-end border-t border-slate-700/50 pt-4">
+                  <div
+                    onClick={(event) => event.stopPropagation()}
+                    onKeyDown={(event) => event.stopPropagation()}
+                  >
+                    {processControls(instance.id)}
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </div>
+      {/* 3. 新增 Instance 的彈跳視窗介面 (Modal) */}
+      <Modal
+        title={<span className="text-white">新增 Instance</span>}
+        open={isModalOpen}
+        onOk={handleOk}
+        onCancel={handleCancel}
+        confirmLoading={isInstalling}
+        okText="確認新增"
+        cancelText="取消"
+        className="dark-modal"
+      >
+        <div className="py-4">
+          <Form layout="vertical">
+            <Form.Item
+              label={<span className="text-slate-300">Instance 名稱</span>}
+            >
+              <Input
+                placeholder="請輸入 Instance 名稱"
+                value={instanceName}
+                onChange={(e) => setInstanceName(e.target.value)}
+                className="bg-slate-800 text-white border-slate-700"
+              />
+            </Form.Item>
+            <Form.Item
+              label={<span className="text-slate-300">Minecraft 版本</span>}
+            >
+              <Radio.Group
+                value={versionType}
+                onChange={(event) => {
+                  const nextVersionType = event.target.value as
+                    "release" | "snapshot";
+                  if (
+                    nextVersionType === "snapshot" &&
+                    selectedLoader !== "vanilla"
+                  ) {
+                    message.warning(
+                      "Forge、Fabric 與 NeoForge 僅支援 Release 版本",
+                    );
+                    return;
+                  }
+                  setVersionType(nextVersionType);
+                  setSelectedVersion(null);
+                }}
+                optionType="button"
+                buttonStyle="solid"
+                options={[
+                  { label: "Release", value: "release" },
+                  { label: "Snapshot", value: "snapshot" },
+                ]}
+                className="mb-3"
+              />
+              <Select
+                value={selectedVersion || undefined}
+                options={filteredVersions.map((v) => ({
+                  value: String(v.id),
+                  label: String(v.id ?? ""),
+                }))}
+                placeholder="選擇 Minecraft 版本"
+                onChange={(value) => setSelectedVersion(value as string)}
+                style={{ width: "100%" }}
+              />
+            </Form.Item>
+            <Form.Item
+              label={<span className="text-slate-300">Mod Loader</span>}
+            >
+              <Radio.Group
+                value={selectedLoader}
+                onChange={(event) => {
+                  const loader = event.target.value as
+                    "vanilla" | "forge" | "fabric" | "neoforge";
+                  setSelectedLoader(loader);
+                  if (loader !== "vanilla" && versionType !== "release") {
+                    setVersionType("release");
+                    setSelectedVersion(null);
+                  }
+                }}
+                options={[
+                  { label: "Vanilla", value: "vanilla" },
+                  { label: "Forge", value: "forge" },
+                  { label: "Fabric", value: "fabric" },
+                  { label: "NeoForge", value: "neoforge" },
+                ]}
+              />
+              {selectedLoader !== "vanilla" && (
+                <p className="mt-2 text-xs text-slate-400">
+                  Forge、Fabric 與 NeoForge 僅支援 Release 版本。
+                </p>
+              )}
+            </Form.Item>
+            <p className="page-description">
+              實例會在背景安裝，進度與取消操作可至下載中心查看。
+            </p>
+            <button
+              type="button"
+              onClick={() => openLogs()}
+              className="mt-4 flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-lg shadow-indigo-500/20 transition-all hover:bg-indigo-500 active:scale-95"
+            >
+              <FileTextOutlined className="h-4 w-4" />
+              開啟日誌
+            </button>
+          </Form>
+        </div>
+      </Modal>
+
+      {isSettingsOpen && selectedInstance && (
+        <section className="instance-detail-page" aria-label="Instance detail">
+          <header className="detail-heading">
+            <div>
+              <Button
+                type="text"
+                icon={<ArrowLeftOutlined />}
+                onClick={() => setIsSettingsOpen(false)}
+              >
+                返回實例清單
+              </Button>
+              <h1>{selectedInstance.name}</h1>
+              <p>
+                Minecraft {selectedInstance.minecraftVersion} ·{" "}
+                {selectedInstance.loader} · Java{" "}
+                {selectedInstance.javaMajorVersion}
+              </p>
+            </div>
+            <div className="detail-actions">
+              <Button
+                icon={<FolderOpenOutlined />}
+                onClick={() => {
+                  void window.api
+                    .openInstanceDirectory(selectedInstance.id)
+                    .catch((reason) =>
+                      message.error(
+                        reason instanceof Error
+                          ? reason.message
+                          : "無法開啟實例資料夾",
+                      ),
+                    );
+                }}
+              >
+                開啟實例資料夾
+              </Button>
+              <Button
+                icon={<FileTextOutlined />}
+                onClick={() => {
+                  openLogs(selectedInstance.id);
+                }}
+              >
+                遊戲日誌
+              </Button>
+              {processControls(selectedInstance.id)}
+              <Button
+                type="primary"
+                icon={<SaveOutlined />}
+                loading={isSavingSettings}
+                disabled={!globalSettings}
+                onClick={() => void handleSaveSettings()}
+              >
+                儲存設定
+              </Button>
+            </div>
+          </header>
+          <div className="process-summary" aria-live="polite">
+            <ProcessStatus state={processStates[selectedInstance.id]} />
+            {processStates[selectedInstance.id]?.pid && (
+              <span>PID {processStates[selectedInstance.id].pid}</span>
+            )}
+            <span>執行中代表遊戲程序已建立；設定變更於下次啟動生效。</span>
+          </div>
+          {processStates[selectedInstance.id]?.error && (
+            <Alert
+              showIcon
+              type="error"
+              title={processStates[selectedInstance.id].error}
+            />
+          )}
+          {settingsLoadError && (
+            <Alert showIcon type="error" title={settingsLoadError} />
+          )}
+          {!globalSettings && !settingsLoadError && (
+            <p className="page-description">載入全域設定中…</p>
+          )}
+          <div className="space-y-4 py-4">
+            <Form
+              layout="vertical"
+              disabled={isSavingSettings || !globalSettings}
+            >
+              <Form.Item
+                label={<span className="text-slate-300">Instance 名稱</span>}
+              >
+                <Input
+                  value={editingName}
+                  onChange={(event) => setEditingName(event.target.value)}
+                />
+              </Form.Item>
+              <LaunchSettingsFields
+                disabled={isSavingSettings || !globalSettings}
+                value={{
+                  minMemory: editingMinMemory,
+                  maxMemory: editingMaxMemory,
+                  jvmArgs: editingJvmArgs.split(/\r?\n/),
+                  javaPathOverride: editingJavaPath,
+                  gpuAdapter: editingGpuAdapter,
+                }}
+                onChange={(value) => {
+                  setEditingMinMemory(value.minMemory);
+                  setEditingMaxMemory(value.maxMemory);
+                  setEditingJvmArgs(value.jvmArgs.join("\n"));
+                  setEditingJavaPath(value.javaPathOverride ?? "");
+                  setEditingGpuAdapter(value.gpuAdapter);
+                }}
+                adapters={gpuAdapters}
+                global={globalSettings}
+                inherited={inheritedSettings}
+                onInheritedChange={setInheritedSettings}
+              />
+              <Checkbox
+                checked={editingOfflineMode}
+                onChange={(event) =>
+                  setEditingOfflineMode(event.target.checked)
+                }
+              >
+                離線模式（不需要登入 Microsoft 帳號）
+              </Checkbox>
+              {editingOfflineMode && (
+                <Form.Item
+                  label={<span className="text-slate-300">離線玩家名稱</span>}
+                  extra="3-16 個英數字或底線；留空會使用 Instance 名稱。"
+                >
+                  <Input
+                    value={editingOfflineUsername}
+                    maxLength={16}
+                    onChange={(event) =>
+                      setEditingOfflineUsername(event.target.value)
+                    }
+                    placeholder="例如：Steve_123"
+                  />
+                </Form.Item>
+              )}
+            </Form>
+            <Button
+              danger
+              disabled={isProcessActive(processStates[selectedInstance.id])}
+              loading={isDeletingInstance}
+              onClick={confirmDeleteInstance}
+            >
+              刪除 Instance
+            </Button>
+          </div>
+        </section>
+      )}
+
+      <Modal
+        title={<span className="text-white">刪除 Instance</span>}
+        open={isDeleteConfirmOpen}
+        onCancel={() => setIsDeleteConfirmOpen(false)}
+        footer={[
+          <Button key="cancel" onClick={() => setIsDeleteConfirmOpen(false)}>
+            取消
+          </Button>,
+          <Button
+            key="keep"
+            danger
+            loading={isDeletingInstance}
+            onClick={() => void handleDeleteInstance(false)}
+          >
+            刪除並保留資料夾
+          </Button>,
+          <Button
+            key="delete"
+            danger
+            type="primary"
+            loading={isDeletingInstance}
+            onClick={() => void handleDeleteInstance(true)}
+          >
+            刪除並刪除資料夾
+          </Button>,
+        ]}
+        className="dark-modal"
+      >
+        <p className="text-slate-300">
+          確定要刪除「{selectedInstance?.name ?? ""}」嗎？請選擇是否保留
+          Instance 資料夾。
+        </p>
+      </Modal>
+    </main>
+  );
+}

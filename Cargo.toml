@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/idea-core"]
+members = ["crates/idea-core", "src-tauri"]
 
 [workspace.package]
 version = "1.0.2"

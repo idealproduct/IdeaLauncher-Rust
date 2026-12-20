@@ -1,0 +1,36 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "IdeaLauncher",
+  "version": "1.0.2",
+  "identifier": "com.denzi.idealauncher",
+  "build": {
+    "beforeDevCommand": "pnpm dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "pnpm build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "IdeaLauncher",
+        "width": 1120,
+        "height": 760,
+        "minWidth": 640,
+        "minHeight": 480,
+        "backgroundColor": "#101d26",
+        "visible": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.forgecdn.net; connect-src 'self' ipc: http://ipc.localhost"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": ["icons/icon.png", "icons/icon.ico", "icons/icon.icns"],
+    "shortDescription": "Minecraft launcher",
+    "longDescription": "IdeaLauncher: multi-instance Minecraft launcher with Forge, Fabric, NeoForge and CurseForge/Modrinth modpack support."
+  }
+}

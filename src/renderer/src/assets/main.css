@@ -1,0 +1,12 @@
+@import "tailwindcss";
+@source "..";
+@import "./base.css";
+/* Shared session output stays mounted outside route pages. */
+.log-window-toolbar { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; }
+.global-log-output { flex: 1; min-height: 0; overflow: auto; padding: 12px; border: 1px solid #2b424e; border-radius: 10px; background: #0a151d; font: 12px/1.7 Consolas, monospace; }
+.log-line { white-space: pre-wrap; overflow-wrap: anywhere; padding: 2px 0; }
+.log-line time { color: #6d929f; }
+.log-error { color: #ffaaa7; }
+.log-warn { color: #f6d28a; }
+.instance-image { display: block; width: 48px; height: 48px; object-fit: cover; border-radius: 10px; }
+.download-thread-value { color: #72dfca; font-size: 20px; font-weight: 600; }
