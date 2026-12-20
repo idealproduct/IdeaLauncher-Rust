@@ -102,7 +102,6 @@ export default function Instances(): React.JSX.Element {
   const [groupDialog, setGroupDialog] = useState<GroupDialog | null>(null);
   const [groupName, setGroupName] = useState("");
   const [isSavingGroup, setIsSavingGroup] = useState(false);
-  const [dropTarget, setDropTarget] = useState<string | null>(null);
   const [deletingGroup, setDeletingGroup] = useState<{
     name: string;
     count: number;
@@ -296,16 +295,18 @@ export default function Instances(): React.JSX.Element {
 
   const runGroupAction = async (
     action: () => Promise<InstanceGroup[]>,
-  ): Promise<void> => {
+  ): Promise<boolean> => {
     try {
       setGroups(await action());
       setInstances(await window.api.getInstances());
+      return true;
     } catch (error) {
       message.error(error instanceof Error ? error.message : "分組操作失敗");
+      return false;
     }
   };
 
-  const moveToGroup = (instanceId: string, group?: string): Promise<void> =>
+  const moveToGroup = (instanceId: string, group?: string): Promise<boolean> =>
     runGroupAction(() => window.api.setInstanceGroup(instanceId, group));
 
   const openGroupDialog = (dialog: GroupDialog): void => {
@@ -334,6 +335,12 @@ export default function Instances(): React.JSX.Element {
           );
       }
       setInstances(await window.api.getInstances());
+      if (
+        groupDialog.mode === "create" &&
+        groupDialog.instanceId &&
+        selectedInstance?.id === groupDialog.instanceId
+      )
+        setSelectedInstance({ ...selectedInstance, group: name });
       setGroupDialog(null);
     } catch (error) {
       message.error(error instanceof Error ? error.message : "分組操作失敗");
@@ -428,11 +435,6 @@ export default function Instances(): React.JSX.Element {
   const renderCard = (instance: Instance): React.JSX.Element => (
     <Dropdown key={instance.id} menu={cardMenu(instance)} trigger={["contextMenu"]}>
       <article
-        draggable
-        onDragStart={(event) => {
-          event.dataTransfer.setData("text/x-instance-id", instance.id);
-          event.dataTransfer.effectAllowed = "move";
-        }}
         className="instance-card group relative flex cursor-pointer select-none flex-col overflow-hidden rounded-xl border border-slate-800 bg-slate-800/50 p-3 transition-all duration-300 hover:-translate-y-0.5 hover:border-slate-700 hover:shadow-lg hover:shadow-indigo-500/10"
         title={`${instance.name}\nMinecraft ${instance.minecraftVersion} · ${instance.loader}\n點一下開啟設定，點兩下啟動遊戲，右鍵更多選項`}
         onClick={() => handleCardClick(instance)}
@@ -622,30 +624,7 @@ export default function Instances(): React.JSX.Element {
               return (
                 <section
                   key={name}
-                  className={
-                    dropTarget === name
-                      ? "instance-group drop-target"
-                      : "instance-group"
-                  }
-                  onDragOver={(event) => {
-                    if (!event.dataTransfer.types.includes("text/x-instance-id"))
-                      return;
-                    event.preventDefault();
-                    setDropTarget(name);
-                  }}
-                  onDragLeave={(event) => {
-                    if (!event.currentTarget.contains(event.relatedTarget as Node))
-                      setDropTarget(null);
-                  }}
-                  onDrop={(event) => {
-                    event.preventDefault();
-                    setDropTarget(null);
-                    const id = event.dataTransfer.getData("text/x-instance-id");
-                    const instance = instances.find((i) => i.id === id);
-                    const target = name === UNGROUPED ? undefined : name;
-                    if (instance && instance.group !== target)
-                      void moveToGroup(id, target);
-                  }}
+                  className="instance-group"
                 >
                   <header className="instance-group-header">
                     <button
@@ -701,7 +680,7 @@ export default function Instances(): React.JSX.Element {
                   {!collapsed &&
                     (members.length === 0 ? (
                       <p className="instance-group-empty">
-                        這個分組還沒有實例，可以把實例卡片拖曳到這裡。
+                        這個分組還沒有實例，可以在實例的設定頁選擇分組。
                       </p>
                     ) : (
                       <div className="instance-grid">
@@ -931,6 +910,45 @@ export default function Instances(): React.JSX.Element {
                               setEditingName(event.target.value)
                             }
                           />
+                        </Form.Item>
+                        <Form.Item
+                          label={<span className="text-slate-300">分組</span>}
+                          extra="變更會立即生效，不需要按「儲存設定」。"
+                        >
+                          <div className="flex gap-2">
+                            <Select
+                              style={{ flex: 1, minWidth: 0 }}
+                              value={selectedInstance.group ?? ""}
+                              options={[
+                                { value: "", label: "未分組" },
+                                ...groups.map((g) => ({
+                                  value: g.name,
+                                  label: g.name,
+                                })),
+                              ]}
+                              onChange={(value: string) => {
+                                const group = value || undefined;
+                                void moveToGroup(selectedInstance.id, group).then(
+                                  (ok) =>
+                                    ok &&
+                                    setSelectedInstance((current) =>
+                                      current ? { ...current, group } : current,
+                                    ),
+                                );
+                              }}
+                            />
+                            <Button
+                              icon={<FolderOutlined />}
+                              onClick={() =>
+                                openGroupDialog({
+                                  mode: "create",
+                                  instanceId: selectedInstance.id,
+                                })
+                              }
+                            >
+                              新增分組
+                            </Button>
+                          </div>
                         </Form.Item>
                         <LaunchSettingsFields
                           disabled={isSavingSettings || !globalSettings}
