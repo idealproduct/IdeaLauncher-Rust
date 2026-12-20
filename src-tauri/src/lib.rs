@@ -1,4 +1,5 @@
 mod commands;
+mod presence;
 mod restricted;
 
 use idea_core::events::EventSink;
@@ -6,11 +7,17 @@ use idea_core::paths::LauncherPaths;
 use idea_core::Core;
 use tauri::{AppHandle, Emitter, Manager};
 
-/// Forwards core events to every webview, like `webContents.send` did.
-struct TauriSink(AppHandle);
+/// Forwards core events to every webview, like `webContents.send` did, and
+/// feeds instance process states to Discord Rich Presence.
+struct TauriSink(AppHandle, presence::Presence);
 
 impl EventSink for TauriSink {
     fn emit_json(&self, event: &str, payload: serde_json::Value) {
+        if event == idea_core::events::names::PROCESS_STATE {
+            if let Ok(state) = serde_json::from_value(payload.clone()) {
+                self.1.on_process_state(state);
+            }
+        }
         if let Some(window) = self.0.get_webview_window("main") {
             let _ = window.emit(event, payload);
         }
@@ -23,7 +30,9 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .setup(|app| {
-            let core = Core::new(LauncherPaths::default_paths(), std::sync::Arc::new(TauriSink(app.handle().clone())));
+            let paths = LauncherPaths::default_paths();
+            let presence = presence::Presence::start(paths.clone());
+            let core = Core::new(paths, std::sync::Arc::new(TauriSink(app.handle().clone(), presence)));
             let browser = restricted::RestrictedBrowser::new(app.handle().clone(), core.clone());
             let hook_browser = browser.clone();
             core.content.set_finish_hook(std::sync::Arc::new(move |task_id: &str| hook_browser.finish(task_id)));

@@ -133,6 +133,18 @@ This is particularly useful on systems with multiple GPUs, such as laptops with 
 
 The launcher can identify available GPU adapters and apply the selected adapter configuration when starting Minecraft.
 
+## Discord Rich Presence
+
+While IdeaLauncher is open, Discord shows that you are using it; while a game runs, it shows the instance (modpack) being played, its loader and Minecraft version, and a "下載 IdeaLauncher" button linking to the releases page. If Discord is not running, nothing happens and the launcher retries quietly every 15 seconds.
+
+Setup:
+
+1. Create an application at the [Discord Developer Portal](https://discord.com/developers/applications); its name is what Discord shows after "Playing".
+2. Under Rich Presence → Art Assets, upload the launcher logo with the key `logo`.
+3. Put the Application ID in `DEFAULT_APP_ID` in `src-tauri/src/presence.rs`, or set `IDEALAUNCHER_DISCORD_APP_ID` at build time or run time. With no ID, presence is off.
+
+Discord does not show activity buttons to yourself; check them from another account.
+
 ## Authentication
 
 Microsoft accounts sign in through the browser (OAuth with PKCE on `localhost:25555`), then through Xbox Live and the Minecraft services.

@@ -27,3 +27,4 @@ log.workspace = true
 url.workspace = true
 uuid.workspace = true
 urlencoding.workspace = true
+discord-rich-presence = "1.1"
