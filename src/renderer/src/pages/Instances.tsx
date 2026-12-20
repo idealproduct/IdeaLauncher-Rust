@@ -258,7 +258,10 @@ export default function Instances(): React.JSX.Element {
     }
   };
 
-  const processControls = (instanceId: string): React.JSX.Element => {
+  const processControls = (
+    instanceId: string,
+    size?: "small",
+  ): React.JSX.Element => {
     const state = processStates[instanceId];
     return isProcessActive(state) ? (
       <Popconfirm
@@ -269,13 +272,14 @@ export default function Instances(): React.JSX.Element {
         onConfirm={() => handleStop(instanceId)}
         disabled={state?.status === "stopping"}
       >
-        <Button danger loading={state?.status === "stopping"}>
-          強制停止
+        <Button danger size={size} loading={state?.status === "stopping"}>
+          {size ? "停止" : "強制停止"}
         </Button>
       </Popconfirm>
     ) : (
       <Button
         type="primary"
+        size={size}
         loading={pendingLaunches.includes(instanceId)}
         disabled={processesLoading || !!processesError}
         onClick={() => void handleLaunch(instanceId)}
@@ -381,7 +385,8 @@ export default function Instances(): React.JSX.Element {
           event.dataTransfer.setData("text/x-instance-id", instance.id);
           event.dataTransfer.effectAllowed = "move";
         }}
-        className="group relative flex min-h-52 cursor-pointer flex-col justify-between overflow-hidden rounded-xl border border-slate-800 bg-slate-800/50 p-5 transition-all duration-300 hover:-translate-y-1 hover:border-slate-700 hover:shadow-xl hover:shadow-indigo-500/10"
+        className="instance-card group relative flex cursor-pointer flex-col justify-between overflow-hidden rounded-xl border border-slate-800 bg-slate-800/50 p-3 transition-all duration-300 hover:-translate-y-0.5 hover:border-slate-700 hover:shadow-lg hover:shadow-indigo-500/10"
+        title={`${instance.name}\nMinecraft ${instance.minecraftVersion} · ${instance.loader}`}
         onClick={() => openInstanceSettings(instance)}
         onKeyDown={(event) => {
           if (event.key === "Enter" || event.key === " ")
@@ -390,50 +395,19 @@ export default function Instances(): React.JSX.Element {
         role="button"
         tabIndex={0}
       >
-        <div>
-          <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-indigo-600/20 text-indigo-400 transition-colors group-hover:bg-indigo-600 group-hover:text-white">
+        <div className="flex items-start justify-between gap-2">
+          <div className="instance-card-icon flex h-10 w-10 items-center justify-center rounded-lg bg-indigo-600/20 text-indigo-400 transition-colors group-hover:bg-indigo-600 group-hover:text-white">
             <InstanceImage icon={instance.icon} name={instance.name} />
           </div>
-          <div className="flex items-start justify-between gap-3">
-            <h2
-              className="min-w-0 truncate text-lg font-semibold text-white"
-              title={instance.name}
-            >
-              {instance.name}
-            </h2>
+          {processStates[instance.id] && (
             <ProcessStatus state={processStates[instance.id]} />
-          </div>
-          <dl className="mt-3 space-y-1 text-sm text-slate-400">
-            <div className="flex justify-between gap-4">
-              <dt>Minecraft</dt>
-              <dd className="text-slate-200">
-                {instance.minecraftVersion}
-              </dd>
-            </div>
-            <div className="flex justify-between gap-4">
-              <dt>Loader</dt>
-              <dd className="capitalize text-slate-200">
-                {instance.loader}
-              </dd>
-            </div>
-            <div className="flex justify-between gap-4">
-              <dt>Java</dt>
-              <dd className="text-slate-200">
-                {instance.javaMajorVersion}{" "}
-                {instance.javaPathOverride ? "(覆寫)" : "(自動)"}
-              </dd>
-            </div>
-            <div className="flex justify-between gap-4">
-              <dt>模式</dt>
-              <dd className="text-slate-200">
-                {instance.offlineMode ? "離線" : "線上"}
-              </dd>
-            </div>
-          </dl>
+          )}
         </div>
-        <div className="mt-6 flex items-center justify-between gap-2 border-t border-slate-700/50 pt-4">
+        <h2 className="mt-2 truncate text-sm font-semibold text-white">
+          {instance.name}
+        </h2>
+        <div className="mt-3 flex items-center justify-between gap-1">
           <div
-            className="flex items-center gap-2"
             onClick={(event) => event.stopPropagation()}
             onKeyDown={(event) => event.stopPropagation()}
           >
@@ -442,20 +416,17 @@ export default function Instances(): React.JSX.Element {
                 type="text"
                 size="small"
                 icon={<FolderOutlined />}
-                title="移動到分組"
+                title={`分組：${instance.group ?? "未分組"}（點擊移動）`}
+                aria-label="移動到分組"
                 className="instance-group-button"
-              >
-                <span className="instance-group-label">
-                  {instance.group ?? "未分組"}
-                </span>
-              </Button>
+              />
             </Dropdown>
           </div>
           <div
             onClick={(event) => event.stopPropagation()}
             onKeyDown={(event) => event.stopPropagation()}
           >
-            {processControls(instance.id)}
+            {processControls(instance.id, "small")}
           </div>
         </div>
       </article>
