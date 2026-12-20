@@ -2,7 +2,8 @@ use std::path::{Path, PathBuf};
 
 /// Filesystem layout of the launcher. The default data directory matches the
 /// Electron `userData` directory (`<config>/idealauncher`) so instances created
-/// by the TypeScript version keep working.
+/// by the TypeScript version keep working; the user can move it elsewhere
+/// (see [`crate::storage`]).
 #[derive(Debug, Clone)]
 pub struct LauncherPaths {
     data: PathBuf,
@@ -15,9 +16,7 @@ impl LauncherPaths {
     }
 
     pub fn default_paths() -> Self {
-        let data = dirs::config_dir()
-            .unwrap_or_else(|| std::env::temp_dir())
-            .join("idealauncher");
+        let data = crate::storage::resolve_data_dir(&crate::storage::default_data_dir());
         let downloads = dirs::download_dir().unwrap_or_else(|| data.join("downloads"));
         Self::new(data, downloads)
     }

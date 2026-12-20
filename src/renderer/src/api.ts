@@ -112,6 +112,15 @@ const api: Window["api"] = {
   selectDownloadFiles: (id) => call("downloads_select_files", { id }),
   onDownloadsChanged: (cb) => subscribe("downloads:changed", cb),
 
+  getStorageInfo: () => call("storage_info"),
+  chooseStorageDirectory: () => call("storage_choose_directory"),
+  planStorageMove: (path) => call("storage_plan", { path: path ?? null }),
+  moveStorage: (path, removeSource) =>
+    call("storage_move", { path: path ?? null, removeSource }),
+  cancelStorageMove: () => call("storage_cancel_move"),
+  onStorageProgress: (cb) => subscribe("storage:progress", cb),
+  restartApp: () => call("app_restart"),
+
   enqueuePack: (payload) => call("content_enqueue_pack", { payload }),
   getContentConfiguration: () => call("content_configured"),
   searchContent: (query) => call("content_search", { query }),

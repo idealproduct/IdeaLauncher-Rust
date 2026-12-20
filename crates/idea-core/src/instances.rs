@@ -375,6 +375,9 @@ impl InstanceService {
             bail!("Instance configuration is invalid");
         }
         record.gpu_adapter = record.gpu_adapter.as_deref().and_then(normalize_gpu_adapter);
+        // Instances always live in their own folder; a stored path from before
+        // the data folder moved must not send the game back to the old place.
+        record.game_path = self.instance_path(id)?.to_string_lossy().into_owned();
         Ok(record)
     }
 

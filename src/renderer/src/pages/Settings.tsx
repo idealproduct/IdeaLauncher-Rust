@@ -21,6 +21,7 @@ import {
   type BackgroundMode,
 } from "../appearance";
 import LaunchSettingsFields from "../components/LaunchSettingsFields";
+import DataLocationSettings from "../components/DataLocationSettings";
 import {
   checkForAppUpdate,
   getAutoUpdateEnabled,
@@ -163,7 +164,7 @@ export default function Settings(): React.JSX.Element {
       <div className="settings-heading">
         <div data-adaptive-tone>
           <h1>設定</h1>
-          <p className="page-description">管理啟動偏好與背景下載。</p>
+          <p className="page-description">管理啟動偏好、背景下載與資料存放位置。</p>
         </div>
         {tab === "launch" && (
           <Button
@@ -335,6 +336,11 @@ export default function Settings(): React.JSX.Element {
                 </section>
               </>
             ),
+          },
+          {
+            key: "storage",
+            label: "資料位置",
+            children: <DataLocationSettings />,
           },
           {
             key: "launch",

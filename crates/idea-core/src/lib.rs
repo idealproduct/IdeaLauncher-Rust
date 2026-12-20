@@ -28,6 +28,7 @@ pub mod paths;
 pub mod process;
 pub mod server;
 pub mod shortcuts;
+pub mod storage;
 pub mod util;
 pub mod version;
 pub mod wallpaper_backdrop;

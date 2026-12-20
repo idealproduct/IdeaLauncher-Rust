@@ -37,6 +37,42 @@ export interface MinecraftVersion {
   sha1?: string;
 }
 
+export interface StorageInfo {
+  current: string;
+  default: string;
+  isDefault: boolean;
+  /** False when the folder cannot be reached, such as an unplugged drive. */
+  available: boolean;
+}
+
+export interface StorageMovePlan {
+  /** Where the data will live (may be an IdeaLauncher subfolder of the chosen one). */
+  target: string;
+  /** useExisting: the folder already holds launcher data; nothing is copied. */
+  mode: "copy" | "useExisting";
+  files: number;
+  bytes: number;
+  freeBytes?: number | null;
+}
+
+export interface StorageMoveProgress {
+  phase: "scanning" | "copying" | "updating" | "cleaning";
+  copiedFiles: number;
+  totalFiles: number;
+  copiedBytes: number;
+  totalBytes: number;
+  currentFile?: string;
+}
+
+export interface StorageMoveResult {
+  target: string;
+  mode: StorageMovePlan["mode"];
+  copiedFiles: number;
+  copiedBytes: number;
+  removedSource: boolean;
+  leftovers: string[];
+}
+
 export interface AppUpdateInfo {
   version: string;
   currentVersion: string;
@@ -94,6 +130,19 @@ declare global {
         id: string,
       ): Promise<{ matched: number; rejected: string[] }>;
       onDownloadsChanged(callback: (tasks: DownloadTask[]) => void): () => void;
+      getStorageInfo(): Promise<StorageInfo>;
+      chooseStorageDirectory(): Promise<string | null>;
+      /** Omit path for the default folder. */
+      planStorageMove(path?: string): Promise<StorageMovePlan>;
+      moveStorage(
+        path: string | undefined,
+        removeSource: boolean,
+      ): Promise<StorageMoveResult>;
+      cancelStorageMove(): Promise<void>;
+      onStorageProgress(
+        callback: (progress: StorageMoveProgress) => void,
+      ): () => void;
+      restartApp(): Promise<void>;
       enqueuePack(payload: {
         projectId: number;
         fileId: number;

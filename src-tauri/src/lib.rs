@@ -1,6 +1,7 @@
 mod commands;
 mod presence;
 mod restricted;
+mod storage;
 mod updater;
 
 use idea_core::events::EventSink;
@@ -48,7 +49,7 @@ pub(crate) fn window_handle(window: &tauri::Window) -> isize {
 pub fn run() {
     // Truly transparent background: desktop icons hidden behind the window.
     // Created first so a stale cut-out from a crash is removed at once.
-    let cutout = Arc::new(IconCutout::new(LauncherPaths::default_paths().data().join("icon-cutout.active")));
+    let cutout = Arc::new(IconCutout::new(idea_core::storage::default_data_dir().join("icon-cutout.active")));
     let default_hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         idea_core::icon_cutout::force_clear();
@@ -61,6 +62,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(updater::PendingUpdate::default())
+        .manage(storage::StorageMove::default())
         .manage(cutout)
         .on_window_event(|window, event| {
             if window.label() != "main" {
@@ -158,6 +160,12 @@ pub fn run() {
             commands::crash_diagnose,
             commands::crash_apply_fix,
             commands::crash_open_file,
+            storage::storage_info,
+            storage::storage_choose_directory,
+            storage::storage_plan,
+            storage::storage_move,
+            storage::storage_cancel_move,
+            storage::app_restart,
         ])
         .build(tauri::generate_context!())
         .expect("error while running IdeaLauncher")
