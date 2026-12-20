@@ -281,6 +281,12 @@ export default function CrashDiagnosisModal(): React.JSX.Element {
               </section>
             ))}
           </div>
+          {diagnosis.logExcerpt && (
+            <details className="crash-excerpt">
+              <summary>日誌節錄（錯誤前後）</summary>
+              <pre>{diagnosis.logExcerpt}</pre>
+            </details>
+          )}
         </div>
       )}
     </Modal>

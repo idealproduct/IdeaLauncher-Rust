@@ -82,6 +82,9 @@ pub struct CrashDiagnosis {
     pub exception: Option<String>,
     pub findings: Vec<Finding>,
     pub sources: Vec<CrashSource>,
+    /// The part of the log around the first error near the end of the run.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub log_excerpt: Option<String>,
 }
 
 const CRASH_REPORT_LIMIT: u64 = 1536 * 1024;
@@ -155,6 +158,36 @@ pub fn collect(game_dir: &Path, since: Option<SystemTime>, output: &[String]) ->
     Collected { texts, sources }
 }
 
+const EXCERPT_SEARCH: usize = 400;
+const EXCERPT_BEFORE: usize = 40;
+const EXCERPT_MAX: usize = 300;
+
+/// Lines of `latest.log` (or the game output) from shortly before the first
+/// error of the run's last part to the end, so loader messages that span
+/// many lines are shown whole.
+pub fn log_excerpt(texts: &rules::Texts) -> Option<String> {
+    let text = texts.latest_log.as_deref().filter(|t| !t.trim().is_empty()).unwrap_or(&texts.output);
+    let lines: Vec<&str> = text.lines().collect();
+    if lines.is_empty() {
+        return None;
+    }
+    let search = lines.len().saturating_sub(EXCERPT_SEARCH);
+    let is_error = |l: &&str| {
+        l.contains("/ERROR]") || l.contains("/FATAL]") || l.contains("---- Minecraft Crash Report ----")
+            || l.starts_with("Exception in thread")
+    };
+    let start = match lines[search..].iter().position(is_error) {
+        Some(at) => (search + at).saturating_sub(EXCERPT_BEFORE),
+        None => lines.len().saturating_sub(150),
+    };
+    let end = lines.len().min(start + EXCERPT_MAX);
+    let mut out = lines[start..end].iter().map(|l| crate::logs::redact(l)).collect::<Vec<_>>().join("\n");
+    if end < lines.len() {
+        out.push_str(&format!("\n…（還有 {} 行，請開啟完整日誌）", lines.len() - end));
+    }
+    Some(out)
+}
+
 /// Paths a diagnosis may ask the UI to open: only the files it read.
 pub fn is_openable(relative: &str) -> bool {
     let relative = relative.replace('\\', "/");
@@ -198,6 +231,7 @@ impl Core {
                 exit_code,
             };
             let outcome = rules::analyze(&ctx, &collected.texts);
+            let log_excerpt = log_excerpt(&collected.texts);
             CrashDiagnosis {
                 instance_id: record.id.clone(),
                 instance_name: record.name.clone(),
@@ -206,6 +240,7 @@ impl Core {
                 exception: outcome.exception,
                 findings: outcome.findings,
                 sources: collected.sources,
+                log_excerpt,
             }
         })
         .await?;

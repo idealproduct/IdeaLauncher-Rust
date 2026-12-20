@@ -39,4 +39,6 @@ export interface CrashDiagnosis {
   exception?: string;
   findings: CrashFinding[];
   sources: CrashSource[];
+  /** Log lines from shortly before the first error to the end of the run. */
+  logExcerpt?: string;
 }

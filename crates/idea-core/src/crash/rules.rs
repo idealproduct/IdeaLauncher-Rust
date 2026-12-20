@@ -382,44 +382,88 @@ fn dependency_finding(
 }
 
 fn dependencies(b: &mut Builder, all: &str) {
+    // Older loaders name the dependency as `'Name' (id)`, newer ones only by id.
     static FABRIC_MISSING: Lazy<Regex> = Lazy::new(|| {
-        regex(r"Mod '([^']+)' \(([^)]+)\) \S+ requires (.+?) of (?:mod )?'([^']+)' \(([^)]+)\), which is missing!")
+        regex(r"Mod '([^']+)' \(([^)]+)\) \S+ requires (.+?) of (?:mod )?(?:'([^']+)' \(([^)]+)\)|([\w\-.]+)), which is missing!")
     });
     static FABRIC_WRONG: Lazy<Regex> = Lazy::new(|| {
-        regex(r"Mod '([^']+)' \(([^)]+)\) \S+ requires (.+?) of (?:mod )?'([^']+)' \(([^)]+)\), but only the wrong version is present: ([^!\s]+)!")
+        regex(r"Mod '([^']+)' \(([^)]+)\) \S+ requires (.+?) of (?:mod )?(?:'([^']+)' \(([^)]+)\)|([\w\-.]+)), but only the wrong version is present: ([^!\s]+)!")
     });
     static FABRIC_BREAKS: Lazy<Regex> = Lazy::new(|| {
-        regex(r"Mod '([^']+)' \(([^)]+)\) \S+ is incompatible with (.+?) of (?:mod )?'([^']+)' \(([^)]+)\), but (?:a matching|only the|the) version is present: ([^!\s]+)!")
+        regex(r"Mod '([^']+)' \(([^)]+)\) \S+ is incompatible with (.+?) of (?:mod )?(?:'([^']+)' \(([^)]+)\)|([\w\-.]+)), but (?:a matching|only the|the) version is present: ([^!\s]+)!")
     });
+    static FABRIC_INSTALL: Lazy<Regex> = Lazy::new(|| regex(r"- Install ([\w\-.]+), (version [^\s,]+|any version)"));
     static FORGE: Lazy<Regex> = Lazy::new(|| {
         regex(r"Mod ID: '([^']+)', Requested by: '([^']+)', Expected range: '([^']*)', Actual version: '([^']*)'")
     });
     static FORGE_OLD: Lazy<Regex> =
         Lazy::new(|| regex(r"MissingModsException: Mod (\S+) \(([^)]+)\) requires \[([^\]]+)\]"));
+    fn dep<'a>(caps: &'a regex::Captures) -> (&'a str, &'a str) {
+        let id = caps.get(5).or(caps.get(6)).map(|m| m.as_str()).unwrap_or("");
+        (id, caps.get(4).map(|m| m.as_str()).unwrap_or(id))
+    }
 
     let index = b.ctx.index;
     let mut count = 0;
+    // Missing dependencies, grouped so "sodium is missing" for five mods is one finding.
+    let mut missing: Vec<(String, String, Vec<(ModRef, String, String)>)> = vec![];
     for caps in FABRIC_MISSING.captures_iter(all) {
         let requester = named_ref(index, &caps[2], Some(&caps[1]));
-        dependency_finding(b, requester, &caps[5], &caps[4], &caps[3], None, &caps[0]);
+        let (id, name) = dep(&caps);
+        match missing.iter_mut().find(|(i, _, _)| i == id) {
+            Some((_, _, list)) => list.push((requester, caps[3].to_string(), caps[0].to_string())),
+            None => missing.push((id.to_string(), name.to_string(), vec![(requester, caps[3].to_string(), caps[0].to_string())])),
+        }
         count += 1;
+    }
+    for (id, name, list) in missing {
+        if list.len() == 1 || id == "minecraft" || id == "java" || is_loader_id(&id) {
+            for (requester, range, line) in list {
+                dependency_finding(b, requester, &id, &name, &range, None, &line);
+            }
+            continue;
+        }
+        let suggestion = FABRIC_INSTALL
+            .captures_iter(all)
+            .find(|c| c[1] == id)
+            .map(|c| if &c[2] == "any version" { String::new() } else { format!("（建議 {}）", c[2].replace("version ", "")) })
+            .unwrap_or_default();
+        let names = list.iter().map(|(r, _, _)| quote(&r.name)).collect::<Vec<_>>().join("、");
+        b.push(
+            format!("missing:{id}"),
+            Finding {
+                kind: "missing_dependency".into(),
+                confidence: Confidence::High,
+                title: format!("缺少前置模組{}（{} 個模組需要）", quote(&name), list.len()),
+                detail: format!(
+                    "{names}都需要{}，但它沒有安裝或已被停用。請到「探索內容」安裝{}{suggestion}；若不需要這些模組，也可以停用它們。",
+                    quote(&name),
+                    quote(&name)
+                ),
+                actions: list.iter().filter_map(|(r, _, _)| disable(r)).collect(),
+                evidence: list.iter().map(|(_, _, line)| evidence(line)).collect(),
+                mods: list.into_iter().map(|(r, _, _)| r).collect(),
+            },
+        );
     }
     for caps in FABRIC_WRONG.captures_iter(all) {
         let requester = named_ref(index, &caps[2], Some(&caps[1]));
-        dependency_finding(b, requester, &caps[5], &caps[4], &caps[3], Some(&caps[6]), &caps[0]);
+        let (id, name) = dep(&caps);
+        dependency_finding(b, requester, id, name, &caps[3], Some(&caps[7]), &caps[0]);
         count += 1;
     }
     for caps in FABRIC_BREAKS.captures_iter(all) {
         let a = named_ref(index, &caps[2], Some(&caps[1]));
-        let other = named_ref(index, &caps[5], Some(&caps[4]));
+        let (id, name) = dep(&caps);
+        let other = named_ref(index, id, Some(name));
         let actions = [disable(&a), disable(&other)].into_iter().flatten().collect();
         b.push(
-            format!("breaks:{}:{}", &caps[2], &caps[5]),
+            format!("breaks:{}:{id}", &caps[2]),
             Finding {
                 kind: "incompatible_mods".into(),
                 confidence: Confidence::High,
                 title: format!("{}與{}不相容", quote(&a.name), quote(&other.name)),
-                detail: format!("這兩個模組不能同時使用（衝突的版本：{}）。請停用其中一個。", &caps[6]),
+                detail: format!("這兩個模組不能同時使用（衝突的版本：{}）。請停用其中一個。", &caps[7]),
                 mods: vec![a, other],
                 evidence: vec![evidence(&caps[0])],
                 actions,

@@ -203,7 +203,7 @@ pub fn normalize_log_output(output: &str) -> String {
         .join("\n")
 }
 
-const OUTPUT_TAIL: usize = 600;
+const OUTPUT_TAIL: usize = 2000;
 
 /// Level of a log4j XML event line (`<log4j:Event ... level="WARN">`).
 fn log4j_event_level(line: &str) -> Option<LogLevel> {

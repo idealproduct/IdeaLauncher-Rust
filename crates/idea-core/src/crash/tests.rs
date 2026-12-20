@@ -304,3 +304,31 @@ fn real_instance() {
         println!("[{:?}] {} — {}\n  mods: {:?}\n  actions: {:?}\n  evidence: {:?}", f.confidence, f.title, f.detail, f.mods.iter().map(|m| &m.name).collect::<Vec<_>>(), f.actions, f.evidence);
     }
 }
+
+/// Fabric Loader 0.16+ names a missing dependency by id only.
+#[test]
+fn fabric_missing_dependency_by_id_is_grouped() {
+    let dir = setup();
+    fabric_jar(dir.path(), "iris.jar", "iris", "Iris", "net.irisshaders.iris");
+    fabric_jar(dir.path(), "sodium-extra.jar", "sodium-extra", "Sodium Extra", "me.flashyreese.sodiumextra");
+    let log = "[16:41:49] [main/INFO]: Loading Minecraft 26.2 with Fabric Loader 0.20.1
+[16:41:49] [main/ERROR]: Incompatible mods found!
+net.fabricmc.loader.impl.FormattedException: Some of your mods are incompatible with the game or each other!
+A potential solution has been determined, this may resolve your problem:
+\t - Install sodium, version 0.9.2+mc26.2.
+More details:
+\t - Mod 'Iris' (iris) 1.11.4+mc26.2 requires any 0.9.x version of sodium, which is missing!
+\t - Mod 'Sodium Extra' (sodium-extra) 0.9.5+mc26.2 requires version 0.9.2+mc26.2 of sodium, which is missing!
+\tat net.fabricmc.loader.impl.FormattedException.ofLocalized(FormattedException.java:51)
+\tat net.fabricmc.loader.impl.launch.knot.KnotClient.main(KnotClient.java:23)
+";
+    let texts = Texts { latest_log: Some(log.into()), ..Default::default() };
+    let findings = run(dir.path(), Loader::Fabric, texts);
+    assert_eq!(findings[0].kind, "missing_dependency");
+    assert!(findings[0].title.contains("sodium") && findings[0].title.contains("2 個"), "{}", findings[0].title);
+    assert!(findings[0].detail.contains("0.9.2+mc26.2"));
+    assert_eq!(findings[0].mods.len(), 2);
+    assert_eq!(findings.iter().filter(|f| f.kind == "missing_dependency").count(), 1);
+    let excerpt = log_excerpt(&Texts { latest_log: Some(log.into()), ..Default::default() }).unwrap();
+    assert!(excerpt.contains("Loading Minecraft") && excerpt.contains("KnotClient.main"));
+}
