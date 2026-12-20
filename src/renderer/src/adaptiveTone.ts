@@ -2,7 +2,8 @@
 // dark so it stays readable. The launcher samples the wallpaper's brightness
 // behind the window (a small luma grid) about once a second; every element
 // marked with data-adaptive-tone gets data-tone="light" (bright background,
-// use dark text) or "dark" from the grid cells under it.
+// use dark text) or "dark" from the grid cells under it. Non-primary buttons,
+// segmented controls and muted text inside pages are toned one by one.
 import { useEffect } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
@@ -54,23 +55,97 @@ export function nextTone(current: Tone | undefined, luma: number): Tone {
   return luma > LIGHT_ABOVE ? "light" : "dark";
 }
 
+/**
+ * Controls and muted text inside page content that sit on the wallpaper get
+ * their own tone (data-tone-auto + data-tone), since a region's average says
+ * little about the few pixels behind one small button.
+ */
+const PAGE_ROOT = ".launcher-page";
+const BUTTONS = ".ant-btn:not(.ant-btn-primary):not(.ant-btn-variant-solid)";
+const SEGMENTED = ".ant-segmented";
+const MUTED = [
+  ".ant-typography-secondary",
+  ".page-description",
+  ".home-section-heading > span",
+  ".home-section-actions > span",
+  ".ant-empty-description",
+  ".instance-group-empty",
+  ".server-card-muted",
+  ".text-slate-400",
+].join(", ");
+/** Elements on a tinted surface keep the surface's light text. */
+const ON_SURFACE = [
+  ".home-hero",
+  ".instances-page article",
+  ".instances-page > div > div.border-dashed",
+  ".content-card",
+  ".content-progress",
+  ".download-task",
+  ".download-location",
+  ".process-summary",
+  ".pack-preview",
+  ".background-option",
+  ".server-card",
+  ".home-servers-empty",
+  ".global-log-output",
+  ".update-notes",
+  ".content-tabs",
+  ".ant-modal",
+  ".ant-drawer",
+  ".ant-popover",
+  ".ant-dropdown",
+  ".ant-card",
+].join(", ");
+
+type AutoKind = "button" | "segmented" | "muted";
+
+function toneElement(
+  element: HTMLElement,
+  grid: LumaGrid,
+  viewport: { width: number; height: number },
+): void {
+  const rect = element.getBoundingClientRect();
+  if (!rect.width || !rect.height) return;
+  const luma = averageLuma(grid, rect, viewport);
+  if (luma === undefined) return; // off screen: keep the last tone
+  const current = element.dataset.tone as Tone | undefined;
+  const tone = nextTone(current, luma);
+  if (tone !== current) element.dataset.tone = tone;
+}
+
 function applyTones(grid: LumaGrid): void {
   const viewport = { width: window.innerWidth, height: window.innerHeight };
-  document.querySelectorAll<HTMLElement>("[data-adaptive-tone]").forEach((element) => {
-    const rect = element.getBoundingClientRect();
-    if (!rect.width || !rect.height) return;
-    const luma = averageLuma(grid, rect, viewport);
-    if (luma === undefined) return;
-    const current = element.dataset.tone as Tone | undefined;
-    const tone = nextTone(current, luma);
-    if (tone !== current) element.dataset.tone = tone;
+  document
+    .querySelectorAll<HTMLElement>("[data-adaptive-tone]")
+    .forEach((element) => toneElement(element, grid, viewport));
+
+  const kinds: [AutoKind, string][] = [
+    ["button", BUTTONS],
+    ["segmented", SEGMENTED],
+    ["muted", MUTED],
+  ];
+  document.querySelectorAll<HTMLElement>(PAGE_ROOT).forEach((root) => {
+    for (const [kind, selector] of kinds) {
+      root.querySelectorAll<HTMLElement>(selector).forEach((element) => {
+        if (element.closest(ON_SURFACE)) {
+          if (element.dataset.toneAuto) {
+            delete element.dataset.toneAuto;
+            delete element.dataset.tone;
+          }
+          return;
+        }
+        if (element.dataset.toneAuto !== kind) element.dataset.toneAuto = kind;
+        toneElement(element, grid, viewport);
+      });
+    }
   });
 }
 
 function clearTones(): void {
-  document
-    .querySelectorAll<HTMLElement>("[data-tone]")
-    .forEach((element) => delete element.dataset.tone);
+  document.querySelectorAll<HTMLElement>("[data-tone], [data-tone-auto]").forEach((element) => {
+    delete element.dataset.tone;
+    delete element.dataset.toneAuto;
+  });
 }
 
 /** Keeps data-tone up to date while `enabled` (the 真透明 background). */
@@ -108,15 +183,19 @@ export function useAdaptiveTone(enabled: boolean): void {
       }
     };
 
-    // Pages and their headings come and go: re-apply the last grid.
-    const observer = new MutationObserver(() => {
+    // Re-apply the last grid at most once a frame.
+    const reapply = (): void => {
       if (!grid || frame) return;
       frame = requestAnimationFrame(() => {
         frame = 0;
         if (grid) applyTones(grid);
       });
-    });
+    };
+    // Pages, headings and buttons come and go.
+    const observer = new MutationObserver(reapply);
     observer.observe(document.body, { childList: true, subtree: true });
+    // Scrolling moves controls over other parts of the wallpaper.
+    document.addEventListener("scroll", reapply, { capture: true, passive: true });
 
     const onVisibility = (): void => {
       if (!document.hidden) schedule(0);
@@ -124,7 +203,11 @@ export function useAdaptiveTone(enabled: boolean): void {
     document.addEventListener("visibilitychange", onVisibility);
     // Moving or resizing changes what lies behind: sample once it settles.
     const settle = (): void => schedule(SETTLE_MS);
-    window.addEventListener("resize", settle);
+    const onResize = (): void => {
+      reapply(); // layout changed against the last grid…
+      settle(); // …and the backdrop behind it may have too
+    };
+    window.addEventListener("resize", onResize);
     const appWindow = getCurrentWindow();
     const unlisten = [appWindow.onMoved(settle), appWindow.onResized(settle)];
 
@@ -135,7 +218,8 @@ export function useAdaptiveTone(enabled: boolean): void {
       cancelAnimationFrame(frame);
       observer.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
-      window.removeEventListener("resize", settle);
+      window.removeEventListener("resize", onResize);
+      document.removeEventListener("scroll", reapply, { capture: true });
       unlisten.forEach((pending) =>
         void pending.then((stop) => stop()).catch(() => undefined),
       );
