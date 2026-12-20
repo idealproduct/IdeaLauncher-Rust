@@ -141,7 +141,7 @@ Setup:
 
 1. Create an application at the [Discord Developer Portal](https://discord.com/developers/applications); its name is what Discord shows after "Playing".
 2. Under Rich Presence → Art Assets, upload the launcher logo with the key `logo`.
-3. Put the Application ID in `DEFAULT_APP_ID` in `src-tauri/src/presence.rs`, or set `IDEALAUNCHER_DISCORD_APP_ID` at build time or run time. With no ID, presence is off.
+3. The Application ID lives in `DEFAULT_APP_ID` in `src-tauri/src/presence.rs`, or set `IDEALAUNCHER_DISCORD_APP_ID` at build time or run time. With no ID, presence is off.
 
 Discord does not show activity buttons to yourself; check them from another account.
 

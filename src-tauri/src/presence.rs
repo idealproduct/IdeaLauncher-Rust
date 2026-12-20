@@ -16,7 +16,7 @@ use idea_core::paths::LauncherPaths;
 
 /// Application ID from the Discord Developer Portal. Overridable at build time
 /// or at run time with `IDEALAUNCHER_DISCORD_APP_ID`. Empty disables presence.
-const DEFAULT_APP_ID: &str = "";
+const DEFAULT_APP_ID: &str = "1584056453273231362";
 const DOWNLOAD_URL: &str = "https://github.com/idealproduct/IdeaLauncher-Rust/releases";
 /// Asset key of the logo uploaded under Rich Presence → Art Assets.
 const LOGO_ASSET: &str = "logo";
