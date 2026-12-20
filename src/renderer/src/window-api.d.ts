@@ -7,6 +7,8 @@ import type {
   DownloadTask,
   ContentKind,
   PackPreview,
+  LocalContent,
+  ContentUpdate,
 } from "../../shared/content";
 import type {
   GlobalSettings,
@@ -23,6 +25,18 @@ export interface MinecraftVersion {
   time: string;
   releaseTime: string;
   sha1?: string;
+}
+
+export interface AppUpdateInfo {
+  version: string;
+  currentVersion: string;
+  notes?: string;
+  date?: string;
+}
+
+export interface VerifyReport {
+  checked: number;
+  repaired: number;
 }
 
 interface AccountSummary {
@@ -113,6 +127,24 @@ declare global {
       getGpuAdapters(): Promise<GpuAdapterSummary[]>;
       getInstances(): Promise<InstanceSummary[]>;
       openInstanceDirectory(instanceId: string): Promise<void>;
+      openContentDirectory(instanceId: string, folder: string): Promise<void>;
+      verifyInstance(instanceId: string): Promise<VerifyReport>;
+      getLocalContent(instanceId: string): Promise<LocalContent[]>;
+      setContentEnabled(payload: {
+        instanceId: string;
+        path: string;
+        enabled: boolean;
+      }): Promise<string>;
+      removeContent(payload: {
+        instanceId: string;
+        paths: string[];
+      }): Promise<{ success: true }>;
+      getContentUpdates(instanceId: string): Promise<ContentUpdate[]>;
+      checkAppUpdate(): Promise<AppUpdateInfo | null>;
+      installAppUpdate(): Promise<void>;
+      onAppUpdateProgress(
+        callback: (progress: { downloaded: number; total?: number }) => void,
+      ): () => void;
       updateInstance(payload: UpdateInstancePayload): Promise<InstanceSummary>;
       launchInstance(instanceId: string): Promise<{ success: true }>;
       stopInstance(instanceId: string): Promise<{ success: true }>;

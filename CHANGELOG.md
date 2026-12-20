@@ -1,5 +1,20 @@
 # IdeaLauncher Release Notes
 
+## Unreleased
+
+- **Content management**: each instance has a new "內容管理" tab that lists
+  its mods, resource packs and shader packs with the name, version and icon
+  read from the files. Enable or disable them, move them to the recycle bin,
+  and check CurseForge for newer versions of the content the launcher
+  installed, then update one or all of them.
+- **Verify and repair game files**: every launch first checks that the client
+  jar, libraries and assets exist with the right size and downloads anything
+  missing. The new "驗證並修復檔案" button also checks every file's hash.
+- **Automatic updates**: the launcher checks GitHub Releases at startup and
+  can download, verify and install a new version, then restart. Settings has
+  a "關於與更新" tab to check by hand.
+- Discord Rich Presence shows the instance being played.
+
 ## 1.0.1 - 2026-10-22
 
 This release adds an integrated CurseForge content browser and a more reliable

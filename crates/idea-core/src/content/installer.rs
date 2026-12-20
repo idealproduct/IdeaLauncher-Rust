@@ -142,7 +142,7 @@ pub struct InstalledRecord {
 
 const METADATA: &str = ".idealauncher-content.json";
 
-fn read_records(root: &Path) -> Result<Vec<InstalledRecord>> {
+pub(crate) fn read_records(root: &Path) -> Result<Vec<InstalledRecord>> {
     let text = match std::fs::read_to_string(root.join(METADATA)) {
         Ok(t) => t,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(vec![]),
@@ -158,6 +158,16 @@ fn read_records(root: &Path) -> Result<Vec<InstalledRecord>> {
         safe_relative_path(&record.path)?;
     }
     Ok(records)
+}
+
+/// Atomically replaces the installed-content index. Blocking.
+pub(crate) fn write_records(root: &Path, records: &[InstalledRecord]) -> Result<()> {
+    let temporary = root.join(format!(".content-index-{}.tmp", uuid::Uuid::new_v4()));
+    let written = std::fs::write(&temporary, serde_json::to_vec_pretty(records)?)
+        .and_then(|_| std::fs::rename(&temporary, root.join(METADATA)));
+    let _ = std::fs::remove_file(&temporary);
+    written?;
+    Ok(())
 }
 
 struct Change {
@@ -224,12 +234,7 @@ pub fn commit_content_files(root: &Path, staging: &Path, items: &[InstallFile]) 
                 kind: item.project.kind,
             });
         }
-        let temporary = root.join(format!(".content-index-{}.tmp", uuid::Uuid::new_v4()));
-        let written = std::fs::write(&temporary, serde_json::to_vec_pretty(&records)?)
-            .and_then(|_| std::fs::rename(&temporary, root.join(METADATA)));
-        let _ = std::fs::remove_file(&temporary);
-        written?;
-        Ok(())
+        write_records(root, &records)
     })();
     if result.is_err() {
         for change in changes.into_iter().rev() {

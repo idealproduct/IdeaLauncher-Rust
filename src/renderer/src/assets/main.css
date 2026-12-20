@@ -10,3 +10,17 @@
 .log-warn { color: #f6d28a; }
 .instance-image { display: block; width: 48px; height: 48px; object-fit: cover; border-radius: 10px; }
 .download-thread-value { color: #72dfca; font-size: 20px; font-weight: 600; }
+
+/* Instance content manager */
+.content-manager { display: flex; flex-direction: column; gap: 12px; }
+.content-manager-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.content-manager-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.content-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.content-row.is-disabled { opacity: 0.5; }
+.content-row-icon .instance-image { width: 32px; height: 32px; border-radius: 6px; }
+.content-row-text { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
+.content-row-text strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.content-row-text span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #a5b8c3; font-size: 12px; }
+.content-row-text .ant-tag { align-self: flex-start; }
+.content-row-actions { display: flex; justify-content: flex-end; gap: 6px; }
+.update-notes { max-height: 240px; overflow: auto; white-space: pre-wrap; padding: 10px; border-radius: 8px; background: rgba(0, 0, 0, 0.25); font-family: inherit; }

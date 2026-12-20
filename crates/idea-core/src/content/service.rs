@@ -563,6 +563,48 @@ impl ContentService {
         self.client.files(project_id, index.unwrap_or(0), game_version.as_deref(), loader).await
     }
 
+    // ------------------------------------------------- installed content --
+
+    /// Mods, resource packs and shader packs inside an instance.
+    pub async fn local_content(&self, instance_id: &str) -> Result<Vec<super::local::LocalContent>> {
+        let instance = self.instances.read_instance(instance_id).await?;
+        let root = self.instances.instance_path(&instance.id)?;
+        tokio::task::spawn_blocking(move || super::local::list(&root)).await?
+    }
+
+    pub async fn set_content_enabled(&self, payload: super::local::ToggleContentPayload) -> Result<String> {
+        self.instances
+            .with_content_lock(&payload.instance_id, |instance| async move {
+                let root = self.instances.instance_path(&instance.id)?;
+                tokio::task::spawn_blocking(move || super::local::set_enabled(&root, &payload.path, payload.enabled))
+                    .await?
+            })
+            .await
+    }
+
+    pub async fn remove_content(&self, payload: super::local::RemoveContentPayload) -> Result<()> {
+        if payload.paths.is_empty() || payload.paths.len() > 1000 {
+            bail!("請選擇要移除的內容");
+        }
+        self.instances
+            .with_content_lock(&payload.instance_id, |instance| async move {
+                let root = self.instances.instance_path(&instance.id)?;
+                let count = payload.paths.len();
+                tokio::task::spawn_blocking(move || super::local::remove(&root, &payload.paths)).await??;
+                self.logs.info(format!("已將 {count} 個內容移到資源回收筒"), &instance.name);
+                Ok(())
+            })
+            .await
+    }
+
+    /// Newer CurseForge files for the content this launcher installed.
+    pub async fn content_updates(&self, instance_id: &str) -> Result<Vec<super::local::ContentUpdate>> {
+        let instance = self.instances.read_instance(instance_id).await?;
+        let root = self.instances.instance_path(&instance.id)?;
+        let target = InstanceTarget { minecraft_version: instance.minecraft_version.clone(), loader: instance.loader };
+        super::local::check_updates(&self.client, &root, &target).await
+    }
+
     /// Returns the validated CurseForge page URL for the UI to open.
     pub async fn project_url(&self, id: u64) -> Result<String> {
         let project = self.client.project(positive_id(id)?).await?;

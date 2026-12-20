@@ -32,6 +32,7 @@ import Settings from "./pages/Settings";
 import Discover from "./pages/Discover";
 import Downloads from "./pages/Downloads";
 import DownloadPrompt from "./components/DownloadPrompt";
+import UpdateChecker from "./components/UpdateChecker";
 import { useDownloads } from "./hooks/useDownloads";
 import { isDownloadActive } from "../../shared/content";
 import { useEffect, useState } from "react";
@@ -362,6 +363,7 @@ const App: React.FC = () => {
           <DownloadPrompt tasks={downloads} />
         </Content>
       </Layout>
+      <UpdateChecker />
     </ConfigProvider>
   );
 };

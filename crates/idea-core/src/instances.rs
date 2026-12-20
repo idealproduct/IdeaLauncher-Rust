@@ -394,6 +394,38 @@ impl InstanceService {
         .await
     }
 
+    /// Hashes every game file of the instance and downloads what is missing
+    /// or damaged.
+    pub async fn verify(&self, id: &str) -> Result<crate::integrity::VerifyReport> {
+        self.with_content_lock(id, |instance| async move {
+            let logs = self.logs.clone();
+            let (log_id, log_name) = (instance.id.clone(), instance.name.clone());
+            let log: LogFn = Arc::new(move |m: String| logs.write(m, &log_name, LogLevel::Info, Some(&log_id)));
+            self.instance_log(&instance.id, &instance.name, "開始驗證遊戲檔案");
+            let version = version::resolve_version(&self.minecraft_root(), &instance.version).await?;
+            let ctx = InstallCtx::new(CancellationToken::new(), crate::concurrency::recommended_concurrency(), log);
+            let report = crate::integrity::verify_and_repair(&version, crate::integrity::Depth::Full, &ctx).await?;
+            self.instance_log(
+                &instance.id,
+                &instance.name,
+                format!("驗證完成：檢查 {} 個檔案，修復 {} 個", report.checked, report.repaired),
+            );
+            Ok(report)
+        })
+        .await
+    }
+
+    /// Opens (creating it when needed) `mods`, `resourcepacks` or `shaderpacks`.
+    pub async fn open_content_directory(&self, id: &str, folder: &str) -> Result<()> {
+        if !["mods", "resourcepacks", "shaderpacks"].contains(&folder) {
+            bail!("資料夾不正確");
+        }
+        self.read_instance(id).await?;
+        let path = self.instance_path(id)?.join(folder);
+        tokio::fs::create_dir_all(&path).await?;
+        crate::util::open_path(&path)
+    }
+
     pub async fn open_directory(&self, id: &str) -> Result<()> {
         self.read_instance(id).await?;
         crate::util::open_path(&self.instance_path(id)?)
@@ -648,6 +680,15 @@ impl InstanceService {
 
         let root = self.minecraft_root();
         let version = version::resolve_version(&root, &instance.version).await?;
+        // Quick check (existence and size) so a missing or truncated file is
+        // downloaded again instead of crashing the game.
+        {
+            let logs = self.logs.clone();
+            let (log_id, log_name) = (id.to_string(), instance.name.clone());
+            let log: LogFn = Arc::new(move |m: String| logs.write(m, &log_name, LogLevel::Info, Some(&log_id)));
+            let ctx = InstallCtx::new(cancel.clone(), crate::concurrency::recommended_concurrency(), log);
+            crate::integrity::verify_and_repair(&version, crate::integrity::Depth::Quick, &ctx).await?;
+        }
         let game_path = PathBuf::from(&instance.game_path);
         let (natives, game_assets) = {
             let version = version.clone();

@@ -19,7 +19,10 @@ function subscribe<T>(event: string, callback: Callback<T>): () => void {
 }
 
 // Tauri rejects with the Rust error string; keep `Error` semantics for the UI.
-async function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+async function call<T>(
+  command: string,
+  args?: Record<string, unknown>,
+): Promise<T> {
   try {
     return await invoke<T>(command, args);
   } catch (error) {
@@ -41,7 +44,18 @@ const api: Window["api"] = {
   getMinecraftVersions: () => call("get_minecraft_versions"),
   getGpuAdapters: () => call("get_gpus"),
   getInstances: () => call("get_instances"),
-  openInstanceDirectory: (instanceId) => call("open_instance_directory", { instanceId }),
+  openInstanceDirectory: (instanceId) =>
+    call("open_instance_directory", { instanceId }),
+  openContentDirectory: (instanceId, folder) =>
+    call("open_content_directory", { instanceId, folder }),
+  verifyInstance: (instanceId) => call("verify_instance", { instanceId }),
+  getLocalContent: (instanceId) => call("content_local_list", { instanceId }),
+  setContentEnabled: (payload) => call("content_set_enabled", { payload }),
+  removeContent: (payload) => call("content_remove", { payload }),
+  getContentUpdates: (instanceId) => call("content_updates", { instanceId }),
+  checkAppUpdate: () => call("app_check_update"),
+  installAppUpdate: () => call("app_install_update"),
+  onAppUpdateProgress: (cb) => subscribe("updater:progress", cb),
   updateInstance: (payload) => call("update_instance", { payload }),
   launchInstance: (instanceId) => call("launch_instance", { instanceId }),
   stopInstance: (instanceId) => call("stop_instance", { instanceId }),
@@ -57,7 +71,8 @@ const api: Window["api"] = {
 
   getDownloads: () => call("downloads_list"),
   cancelDownload: (id) => call("downloads_cancel", { id }),
-  setDownloadConcurrency: (value) => call("downloads_set_concurrency", { value }),
+  setDownloadConcurrency: (value) =>
+    call("downloads_set_concurrency", { value }),
   getDownloadSettings: () => call("downloads_settings"),
   chooseDownloadDirectory: () => call("downloads_choose_directory"),
   resetDownloadDirectory: () => call("downloads_reset_directory"),
@@ -70,7 +85,8 @@ const api: Window["api"] = {
   getContentConfiguration: () => call("content_configured"),
   searchContent: (query) => call("content_search", { query }),
   getContentFiles: (payload) => call("content_files", { payload }),
-  openContentProject: (projectId) => call("content_open_project", { projectId }),
+  openContentProject: (projectId) =>
+    call("content_open_project", { projectId }),
   installContent: (payload) => call("content_install", { payload }),
   preparePack: () => call("content_prepare_pack"),
   discardPack: (token) => call("content_discard_pack", { token }),

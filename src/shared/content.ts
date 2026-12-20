@@ -145,3 +145,35 @@ export function positiveId(value: unknown): number {
     throw new Error("專案或檔案 ID 不正確");
   return value;
 }
+
+/** Content already inside an instance (`mods`, `resourcepacks`, `shaderpacks`). */
+export type LocalContentKind = Exclude<ContentKind, "modpack">;
+export interface LocalContent {
+  path: string;
+  fileName: string;
+  kind: LocalContentKind;
+  enabled: boolean;
+  isDirectory: boolean;
+  size: number;
+  modified: number;
+  name?: string;
+  version?: string;
+  description?: string;
+  icon?: string;
+  projectId?: number;
+  fileId?: number;
+}
+export interface ContentUpdate {
+  path: string;
+  projectId: number;
+  currentFileId: number;
+  fileId: number;
+  fileName: string;
+  displayName: string;
+  kind: LocalContentKind;
+}
+export const contentFolders: Record<LocalContentKind, string> = {
+  mod: "mods",
+  resourcepack: "resourcepacks",
+  shader: "shaderpacks",
+};

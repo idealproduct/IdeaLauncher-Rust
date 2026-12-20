@@ -1,6 +1,7 @@
 mod commands;
 mod presence;
 mod restricted;
+mod updater;
 
 use idea_core::events::EventSink;
 use idea_core::paths::LauncherPaths;
@@ -29,6 +30,8 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(updater::PendingUpdate::default())
         .setup(|app| {
             let paths = LauncherPaths::default_paths();
             let presence = presence::Presence::start(paths.clone());
@@ -41,6 +44,8 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            updater::app_check_update,
+            updater::app_install_update,
             commands::logs_list,
             commands::logs_renderer,
             commands::auth_microsoft,
@@ -52,6 +57,8 @@ pub fn run() {
             commands::get_gpus,
             commands::get_instances,
             commands::open_instance_directory,
+            commands::open_content_directory,
+            commands::verify_instance,
             commands::update_instance,
             commands::launch_instance,
             commands::stop_instance,
@@ -75,6 +82,10 @@ pub fn run() {
             commands::content_files,
             commands::content_open_project,
             commands::content_install,
+            commands::content_local_list,
+            commands::content_set_enabled,
+            commands::content_remove,
+            commands::content_updates,
             commands::content_prepare_pack,
             commands::content_discard_pack,
             commands::content_import_pack,

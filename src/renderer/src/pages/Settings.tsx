@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Button, Form, Spin, Alert, Tabs, Slider, message } from "antd";
 import { SaveOutlined, FolderOpenOutlined } from "@ant-design/icons";
 import LaunchSettingsFields from "../components/LaunchSettingsFields";
+import { checkForAppUpdate } from "../components/UpdateChecker";
+import { getVersion } from "@tauri-apps/api/app";
 import {
   defaultGlobalSettings,
   validateLaunchSettings,
@@ -24,6 +26,14 @@ export default function Settings(): React.JSX.Element {
   const [concurrency, setConcurrency] = useState(4);
   const [recommended, setRecommended] = useState(4);
   const [concurrencyBusy, setConcurrencyBusy] = useState(false);
+  const [appVersion, setAppVersion] = useState("");
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+
+  useEffect(() => {
+    void getVersion()
+      .then(setAppVersion)
+      .catch(() => undefined);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -264,6 +274,29 @@ export default function Settings(): React.JSX.Element {
                   )
                 )}
               </>
+            ),
+          },
+          {
+            key: "about",
+            label: "關於與更新",
+            children: (
+              <section className="launch-setting-section">
+                <h3>IdeaLauncher {appVersion && `v${appVersion}`}</h3>
+                <p className="page-description">
+                  啟動時會自動檢查 GitHub 上的新版本，更新檔會先驗證簽章才安裝。
+                </p>
+                <Button
+                  loading={checkingUpdate}
+                  onClick={() => {
+                    setCheckingUpdate(true);
+                    void checkForAppUpdate(true).finally(() =>
+                      setCheckingUpdate(false),
+                    );
+                  }}
+                >
+                  檢查更新
+                </Button>
+              </section>
             ),
           },
         ]}

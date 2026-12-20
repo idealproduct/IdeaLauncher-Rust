@@ -5,6 +5,7 @@ import {
   ArrowLeftOutlined,
   FileTextOutlined,
   FolderOpenOutlined,
+  SafetyCertificateOutlined,
   SaveOutlined,
 } from "@ant-design/icons";
 import {
@@ -17,8 +18,10 @@ import {
   Popconfirm,
   Radio,
   Select,
+  Tabs,
   message,
 } from "antd";
+import ContentManager from "../components/ContentManager";
 import type { MinecraftVersion } from "../window-api";
 import LaunchSettingsFields from "../components/LaunchSettingsFields";
 import ProcessStatus from "../components/ProcessStatus";
@@ -77,6 +80,8 @@ export default function Instances(): React.JSX.Element {
   const [isDeletingInstance, setIsDeletingInstance] = useState(false);
   const [isDeleteConfirmOpen, setIsDeleteConfirmOpen] = useState(false);
   const [pendingLaunches, setPendingLaunches] = useState<string[]>([]);
+  const [detailTab, setDetailTab] = useState("settings");
+  const [verifying, setVerifying] = useState<string[]>([]);
   const {
     states: processStates,
     loading: processesLoading,
@@ -178,6 +183,7 @@ export default function Instances(): React.JSX.Element {
       });
     setEditingOfflineMode(instance.offlineMode);
     setEditingOfflineUsername(instance.offlineUsername ?? "");
+    setDetailTab("settings");
     setIsSettingsOpen(true);
   };
 
@@ -194,6 +200,27 @@ export default function Instances(): React.JSX.Element {
       setPendingLaunches((current) =>
         current.filter((id) => id !== instanceId),
       );
+    }
+  };
+
+  const handleVerify = async (instanceId: string): Promise<void> => {
+    setVerifying((current) => [...current, instanceId]);
+    const hide = message.loading(
+      "正在驗證遊戲檔案，檔案較多時需要一點時間…",
+      0,
+    );
+    try {
+      const report = await window.api.verifyInstance(instanceId);
+      message.success(
+        report.repaired
+          ? `已修復 ${report.repaired} 個缺少或損毀的檔案（共檢查 ${report.checked} 個）`
+          : `${report.checked} 個遊戲檔案都完整`,
+      );
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : "驗證檔案失敗");
+    } finally {
+      hide();
+      setVerifying((current) => current.filter((id) => id !== instanceId));
     }
   };
 
@@ -567,16 +594,27 @@ export default function Instances(): React.JSX.Element {
               >
                 遊戲日誌
               </Button>
-              {processControls(selectedInstance.id)}
               <Button
-                type="primary"
-                icon={<SaveOutlined />}
-                loading={isSavingSettings}
-                disabled={!globalSettings}
-                onClick={() => void handleSaveSettings()}
+                icon={<SafetyCertificateOutlined />}
+                loading={verifying.includes(selectedInstance.id)}
+                disabled={isProcessActive(processStates[selectedInstance.id])}
+                title="檢查遊戲檔案的完整性，並重新下載缺少或損毀的檔案"
+                onClick={() => void handleVerify(selectedInstance.id)}
               >
-                儲存設定
+                驗證並修復檔案
               </Button>
+              {processControls(selectedInstance.id)}
+              {detailTab === "settings" && (
+                <Button
+                  type="primary"
+                  icon={<SaveOutlined />}
+                  loading={isSavingSettings}
+                  disabled={!globalSettings}
+                  onClick={() => void handleSaveSettings()}
+                >
+                  儲存設定
+                </Button>
+              )}
             </div>
           </header>
           <div className="process-summary" aria-live="polite">
@@ -593,79 +631,115 @@ export default function Instances(): React.JSX.Element {
               title={processStates[selectedInstance.id].error}
             />
           )}
-          {settingsLoadError && (
-            <Alert showIcon type="error" title={settingsLoadError} />
-          )}
-          {!globalSettings && !settingsLoadError && (
-            <p className="page-description">載入全域設定中…</p>
-          )}
-          <div className="space-y-4 py-4">
-            <Form
-              layout="vertical"
-              disabled={isSavingSettings || !globalSettings}
-            >
-              <Form.Item
-                label={<span className="text-slate-300">Instance 名稱</span>}
-              >
-                <Input
-                  value={editingName}
-                  onChange={(event) => setEditingName(event.target.value)}
-                />
-              </Form.Item>
-              <LaunchSettingsFields
-                disabled={isSavingSettings || !globalSettings}
-                value={{
-                  minMemory: editingMinMemory,
-                  maxMemory: editingMaxMemory,
-                  jvmArgs: editingJvmArgs.split(/\r?\n/),
-                  javaPathOverride: editingJavaPath,
-                  gpuAdapter: editingGpuAdapter,
-                }}
-                onChange={(value) => {
-                  setEditingMinMemory(value.minMemory);
-                  setEditingMaxMemory(value.maxMemory);
-                  setEditingJvmArgs(value.jvmArgs.join("\n"));
-                  setEditingJavaPath(value.javaPathOverride ?? "");
-                  setEditingGpuAdapter(value.gpuAdapter);
-                }}
-                adapters={gpuAdapters}
-                global={globalSettings}
-                inherited={inheritedSettings}
-                onInheritedChange={setInheritedSettings}
-              />
-              <Checkbox
-                checked={editingOfflineMode}
-                onChange={(event) =>
-                  setEditingOfflineMode(event.target.checked)
-                }
-              >
-                離線模式（不需要登入 Microsoft 帳號）
-              </Checkbox>
-              {editingOfflineMode && (
-                <Form.Item
-                  label={<span className="text-slate-300">離線玩家名稱</span>}
-                  extra="3-16 個英數字或底線；留空會使用 Instance 名稱。"
-                >
-                  <Input
-                    value={editingOfflineUsername}
-                    maxLength={16}
-                    onChange={(event) =>
-                      setEditingOfflineUsername(event.target.value)
-                    }
-                    placeholder="例如：Steve_123"
+          <Tabs
+            activeKey={detailTab}
+            onChange={setDetailTab}
+            items={[
+              {
+                key: "settings",
+                label: "設定",
+                children: (
+                  <>
+                    {settingsLoadError && (
+                      <Alert showIcon type="error" title={settingsLoadError} />
+                    )}
+                    {!globalSettings && !settingsLoadError && (
+                      <p className="page-description">載入全域設定中…</p>
+                    )}
+                    <div className="space-y-4 py-4">
+                      <Form
+                        layout="vertical"
+                        disabled={isSavingSettings || !globalSettings}
+                      >
+                        <Form.Item
+                          label={
+                            <span className="text-slate-300">
+                              Instance 名稱
+                            </span>
+                          }
+                        >
+                          <Input
+                            value={editingName}
+                            onChange={(event) =>
+                              setEditingName(event.target.value)
+                            }
+                          />
+                        </Form.Item>
+                        <LaunchSettingsFields
+                          disabled={isSavingSettings || !globalSettings}
+                          value={{
+                            minMemory: editingMinMemory,
+                            maxMemory: editingMaxMemory,
+                            jvmArgs: editingJvmArgs.split(/\r?\n/),
+                            javaPathOverride: editingJavaPath,
+                            gpuAdapter: editingGpuAdapter,
+                          }}
+                          onChange={(value) => {
+                            setEditingMinMemory(value.minMemory);
+                            setEditingMaxMemory(value.maxMemory);
+                            setEditingJvmArgs(value.jvmArgs.join("\n"));
+                            setEditingJavaPath(value.javaPathOverride ?? "");
+                            setEditingGpuAdapter(value.gpuAdapter);
+                          }}
+                          adapters={gpuAdapters}
+                          global={globalSettings}
+                          inherited={inheritedSettings}
+                          onInheritedChange={setInheritedSettings}
+                        />
+                        <Checkbox
+                          checked={editingOfflineMode}
+                          onChange={(event) =>
+                            setEditingOfflineMode(event.target.checked)
+                          }
+                        >
+                          離線模式（不需要登入 Microsoft 帳號）
+                        </Checkbox>
+                        {editingOfflineMode && (
+                          <Form.Item
+                            label={
+                              <span className="text-slate-300">
+                                離線玩家名稱
+                              </span>
+                            }
+                            extra="3-16 個英數字或底線；留空會使用 Instance 名稱。"
+                          >
+                            <Input
+                              value={editingOfflineUsername}
+                              maxLength={16}
+                              onChange={(event) =>
+                                setEditingOfflineUsername(event.target.value)
+                              }
+                              placeholder="例如：Steve_123"
+                            />
+                          </Form.Item>
+                        )}
+                      </Form>
+                      <Button
+                        danger
+                        disabled={isProcessActive(
+                          processStates[selectedInstance.id],
+                        )}
+                        loading={isDeletingInstance}
+                        onClick={confirmDeleteInstance}
+                      >
+                        刪除 Instance
+                      </Button>
+                    </div>
+                  </>
+                ),
+              },
+              {
+                key: "content",
+                label: "內容管理",
+                children: (
+                  <ContentManager
+                    instanceId={selectedInstance.id}
+                    locked={isProcessActive(processStates[selectedInstance.id])}
                   />
-                </Form.Item>
-              )}
-            </Form>
-            <Button
-              danger
-              disabled={isProcessActive(processStates[selectedInstance.id])}
-              loading={isDeletingInstance}
-              onClick={confirmDeleteInstance}
-            >
-              刪除 Instance
-            </Button>
-          </div>
+                ),
+              },
+            ]}
+          />
         </section>
       )}
 

@@ -1,5 +1,6 @@
 pub mod curseforge;
 pub mod installer;
+pub mod local;
 pub mod pack;
 pub mod queue;
 pub mod service;

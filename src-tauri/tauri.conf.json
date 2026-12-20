@@ -28,9 +28,27 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis"],
-    "icon": ["icons/icon.png", "icons/icon.ico", "icons/icon.icns"],
+    "targets": [
+      "nsis"
+    ],
+    "icon": [
+      "icons/icon.png",
+      "icons/icon.ico",
+      "icons/icon.icns"
+    ],
     "shortDescription": "Minecraft launcher",
-    "longDescription": "IdeaLauncher: multi-instance Minecraft launcher with Forge, Fabric, NeoForge and CurseForge/Modrinth modpack support."
+    "longDescription": "IdeaLauncher: multi-instance Minecraft launcher with Forge, Fabric, NeoForge and CurseForge/Modrinth modpack support.",
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IERGQ0I4RDMyREI0MEQ1ODUKUldTRjFVRGJNbzNMMzdSM3VFZm50T1ozVjdCNVNJaFFUVnNMTEhjS2Z4YStMMExuRFh3bk1mLzYK",
+      "endpoints": [
+        "https://github.com/idealproduct/IdeaLauncher-Rust/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }

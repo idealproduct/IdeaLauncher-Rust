@@ -6,7 +6,9 @@ use idea_core::auth::AccountSummary;
 use idea_core::content::service::{
     EnqueueInstancePayload, EnqueuePackPayload, InstallContentPayload, SelectResult, TaskRef,
 };
+use idea_core::content::local::{ContentUpdate, LocalContent, RemoveContentPayload, ToggleContentPayload};
 use idea_core::content::settings::DownloadSettings;
+use idea_core::integrity::VerifyReport;
 use idea_core::content::types::*;
 use idea_core::instances::{InstanceSummary, UpdateInstancePayload};
 use idea_core::launcher::{GlobalSettings, GpuAdapterSummary, InstanceProcessState, Loader};
@@ -118,6 +120,19 @@ pub async fn get_instances(core: State<'_, Core>) -> CmdResult<Vec<InstanceSumma
 #[tauri::command]
 pub async fn open_instance_directory(core: State<'_, Core>, instance_id: String) -> CmdResult<()> {
     core.instances.open_directory(&instance_id).await.map_err(|e| format!("無法開啟實例資料夾：{e:#}"))
+}
+
+#[tauri::command]
+pub async fn open_content_directory(core: State<'_, Core>, instance_id: String, folder: String) -> CmdResult<()> {
+    core.instances.open_content_directory(&instance_id, &folder).await.map_err(|e| format!("無法開啟資料夾：{e:#}"))
+}
+
+#[tauri::command]
+pub async fn verify_instance(core: State<'_, Core>, instance_id: String) -> CmdResult<VerifyReport> {
+    core.instances.verify(&instance_id).await.map_err(|e| {
+        core.logs.error(format!("{e:#}"), "驗證檔案");
+        err(e)
+    })
 }
 
 #[tauri::command]
@@ -274,6 +289,27 @@ pub async fn content_files(core: State<'_, Core>, payload: FilesPayload) -> CmdR
 pub async fn content_open_project(app: AppHandle, core: State<'_, Core>, project_id: u64) -> CmdResult<()> {
     let url = core.content.project_url(project_id).await.map_err(err)?;
     app.opener().open_url(url, None::<&str>).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn content_local_list(core: State<'_, Core>, instance_id: String) -> CmdResult<Vec<LocalContent>> {
+    core.content.local_content(&instance_id).await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn content_set_enabled(core: State<'_, Core>, payload: ToggleContentPayload) -> CmdResult<String> {
+    core.content.set_content_enabled(payload).await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn content_remove(core: State<'_, Core>, payload: RemoveContentPayload) -> CmdResult<Success> {
+    core.content.remove_content(payload).await.map_err(err)?;
+    Ok(OK)
+}
+
+#[tauri::command]
+pub async fn content_updates(core: State<'_, Core>, instance_id: String) -> CmdResult<Vec<ContentUpdate>> {
+    core.content.content_updates(&instance_id).await.map_err(err)
 }
 
 #[tauri::command]

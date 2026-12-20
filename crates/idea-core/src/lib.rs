@@ -13,6 +13,7 @@ pub mod gpu;
 pub mod http;
 pub mod images;
 pub mod installer;
+pub mod integrity;
 pub mod instances;
 pub mod java;
 pub mod launch;
