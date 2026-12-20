@@ -3,11 +3,12 @@ import { openLogs } from "../components/LogWindow";
 import { useState, useEffect } from "react";
 import {
   ArrowLeftOutlined,
+  DeleteOutlined,
+  EditOutlined,
   DownOutlined,
   FileTextOutlined,
   FolderOutlined,
   ImportOutlined,
-  MoreOutlined,
   RightOutlined,
   FolderOpenOutlined,
   SafetyCertificateOutlined,
@@ -102,6 +103,10 @@ export default function Instances(): React.JSX.Element {
   const [groupName, setGroupName] = useState("");
   const [isSavingGroup, setIsSavingGroup] = useState(false);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
+  const [deletingGroup, setDeletingGroup] = useState<{
+    name: string;
+    count: number;
+  } | null>(null);
   const {
     states: processStates,
     loading: processesLoading,
@@ -338,18 +343,17 @@ export default function Instances(): React.JSX.Element {
   };
 
   const confirmDeleteGroup = (name: string, count: number): void => {
-    Modal.confirm({
-      title: `刪除分組「${name}」？`,
-      content:
-        count > 0
-          ? `裡面的 ${count} 個實例會移到「未分組」，實例本身不會被刪除。`
-          : "這個分組是空的。",
-      okText: "刪除分組",
-      okButtonProps: { danger: true },
-      cancelText: "取消",
-      className: "dark-modal",
-      onOk: () => runGroupAction(() => window.api.deleteInstanceGroup(name)),
-    });
+    setDeletingGroup({ name, count });
+  };
+
+  const handleDeleteGroup = async (): Promise<void> => {
+    if (!deletingGroup) return;
+    setIsSavingGroup(true);
+    await runGroupAction(() =>
+      window.api.deleteInstanceGroup(deletingGroup.name),
+    );
+    setIsSavingGroup(false);
+    setDeletingGroup(null);
   };
 
   const groupMenu = (instance: Instance) => ({
@@ -633,27 +637,29 @@ export default function Instances(): React.JSX.Element {
                       </span>
                     </button>
                     {group && (
-                      <Dropdown
-                        trigger={["click"]}
-                        menu={{
-                          items: [
-                            { key: "rename", label: "重新命名" },
-                            { key: "delete", label: "刪除分組", danger: true },
-                          ],
-                          onClick: ({ key }) => {
-                            if (key === "rename")
-                              openGroupDialog({ mode: "rename", original: name });
-                            else confirmDeleteGroup(name, members.length);
-                          },
-                        }}
-                      >
+                      <div className="instance-group-tools">
                         <Button
                           type="text"
                           size="small"
-                          icon={<MoreOutlined />}
-                          aria-label={`${name} 分組選項`}
-                        />
-                      </Dropdown>
+                          icon={<EditOutlined />}
+                          onClick={() =>
+                            openGroupDialog({ mode: "rename", original: name })
+                          }
+                        >
+                          重新命名
+                        </Button>
+                        <Button
+                          type="text"
+                          size="small"
+                          danger
+                          icon={<DeleteOutlined />}
+                          onClick={() =>
+                            confirmDeleteGroup(name, members.length)
+                          }
+                        >
+                          刪除分組
+                        </Button>
+                      </div>
                     )}
                   </header>
                   {!collapsed &&
@@ -997,6 +1003,28 @@ export default function Instances(): React.JSX.Element {
           onChange={(event) => setGroupName(event.target.value)}
           onPressEnter={() => void submitGroupDialog()}
         />
+      </Modal>
+
+      <Modal
+        title={
+          <span className="text-white">
+            刪除分組「{deletingGroup?.name ?? ""}」？
+          </span>
+        }
+        open={!!deletingGroup}
+        onOk={() => void handleDeleteGroup()}
+        onCancel={() => setDeletingGroup(null)}
+        confirmLoading={isSavingGroup}
+        okText="刪除分組"
+        okButtonProps={{ danger: true }}
+        cancelText="取消"
+        className="dark-modal"
+      >
+        <p className="text-slate-300">
+          {deletingGroup && deletingGroup.count > 0
+            ? `裡面的 ${deletingGroup.count} 個實例會移到「未分組」，實例和遊戲檔案都不會被刪除。`
+            : "這個分組是空的。"}
+        </p>
       </Modal>
 
       <Modal
