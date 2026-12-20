@@ -49,6 +49,8 @@ pub struct ImportCandidate {
     /// Bytes that will be copied.
     pub size_bytes: u64,
     pub warnings: Vec<String>,
+    /// Launch settings that will be carried over, for display.
+    pub settings: Vec<String>,
     /// Set when the instance cannot be imported.
     pub error: Option<String>,
 }
@@ -71,6 +73,36 @@ pub struct ImportPlan {
     pub game_dir: Option<PathBuf>,
     pub icon: Option<String>,
     pub group: Option<String>,
+    pub launch: ImportedLaunch,
+}
+
+/// Per-instance launch settings the other launcher overrides; `None` keeps
+/// IdeaLauncher's global setting.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ImportedLaunch {
+    pub memory: Option<(i64, i64)>,
+    pub jvm_args: Option<Vec<String>>,
+}
+
+impl ImportedLaunch {
+    fn new(memory: Option<(i64, i64)>, jvm_args: Option<&str>) -> Self {
+        let memory = memory.filter(|(min, max)| *min >= 256 && max >= min && *max <= 65536);
+        let jvm_args = jvm_args
+            .map(|a| a.split_whitespace().map(String::from).collect::<Vec<_>>())
+            .filter(|a| !a.is_empty());
+        Self { memory, jvm_args }
+    }
+
+    fn describe(&self) -> Vec<String> {
+        let mut out = vec![];
+        if let Some((min, max)) = self.memory {
+            out.push(format!("記憶體 {min}–{max} MB"));
+        }
+        if let Some(args) = &self.jvm_args {
+            out.push(format!("JVM 參數 {} 個", args.len()));
+        }
+        out
+    }
 }
 
 /// Top-level entries never copied: other launchers' metadata and files the
@@ -277,6 +309,12 @@ pub fn read_curseforge(dir: &Path) -> Result<(ImportCandidate, ImportPlan)> {
                 .find_map(|e| icon_file(&e.path()))
         })
         .or_else(|| crate::images::local_instance_icon(dir));
+    let memory_override = json.get("isMemoryOverride").and_then(Value::as_bool).unwrap_or(false);
+    let allocated = json.get("allocatedMemory").and_then(Value::as_i64).unwrap_or(0);
+    let launch = ImportedLaunch::new(
+        (memory_override && allocated > 0).then(|| (allocated.min(1024), allocated)),
+        json.get("javaArgsOverride").and_then(Value::as_str),
+    );
     let mut error = None;
     if minecraft.is_empty() {
         error = Some("找不到 Minecraft 版本".to_string());
@@ -295,6 +333,7 @@ pub fn read_curseforge(dir: &Path) -> Result<(ImportCandidate, ImportPlan)> {
         icon: icon.clone(),
         size_bytes: dir_size(dir, true),
         warnings: vec![],
+        settings: launch.describe(),
         error,
     };
     let plan = ImportPlan {
@@ -305,6 +344,7 @@ pub fn read_curseforge(dir: &Path) -> Result<(ImportCandidate, ImportPlan)> {
         game_dir: Some(dir.to_path_buf()),
         icon,
         group: None,
+        launch,
     };
     Ok((candidate, plan))
 }
@@ -438,6 +478,13 @@ pub fn read_prism(dir: &Path, root: &Path, group: Option<String>) -> Result<(Imp
         })
     });
     let icon = icon.or_else(|| game_dir.as_deref().and_then(crate::images::local_instance_icon));
+    let on = |key: &str| cfg.get(key).map_or(false, |v| v.eq_ignore_ascii_case("true"));
+    let number = |key: &str| cfg.get(key).and_then(|v| v.trim().parse::<i64>().ok());
+    let memory = match (number("MinMemAlloc"), number("MaxMemAlloc")) {
+        (Some(min), Some(max)) if on("OverrideMemory") => Some((min.min(max), max)),
+        _ => None,
+    };
+    let launch = ImportedLaunch::new(memory, cfg.get("JvmArgs").map(String::as_str).filter(|_| on("OverrideJavaArgs")));
     let error = if minecraft.is_empty() {
         Some("找不到 Minecraft 版本".to_string())
     } else if loader.is_none() {
@@ -457,6 +504,7 @@ pub fn read_prism(dir: &Path, root: &Path, group: Option<String>) -> Result<(Imp
         icon: icon.clone(),
         size_bytes: game_dir.as_deref().map(|d| dir_size(d, true)).unwrap_or(0),
         warnings,
+        settings: launch.describe(),
         error,
     };
     let plan = ImportPlan {
@@ -467,6 +515,7 @@ pub fn read_prism(dir: &Path, root: &Path, group: Option<String>) -> Result<(Imp
         game_dir,
         icon,
         group,
+        launch,
     };
     Ok((candidate, plan))
 }
@@ -521,6 +570,7 @@ fn broken(launcher: ImportLauncher, dir: &Path, error: anyhow::Error) -> ImportC
         icon: None,
         size_bytes: 0,
         warnings: vec![],
+        settings: vec![],
         error: Some(format!("{error:#}")),
     }
 }
@@ -568,7 +618,7 @@ mod tests {
         let inst = dir.path().join("Instances").join("Pack");
         write(
             &inst.join("minecraftinstance.json"),
-            &format!("\u{feff}{}", json!({"name": "My Pack", "gameVersion": "1.21.1", "baseModLoader": {"name": "neoforge-21.1.259", "forgeVersion": "21.1.259"}})),
+            &format!("\u{feff}{}", json!({"name": "My Pack", "gameVersion": "1.21.1", "isMemoryOverride": true, "allocatedMemory": 6144, "javaArgsOverride": null, "baseModLoader": {"name": "neoforge-21.1.259", "forgeVersion": "21.1.259"}})),
         );
         write(&inst.join("mods").join("a.jar"), "12345");
         write(&inst.join("logs").join("latest.log"), "xxxxxxxxxx");
@@ -578,6 +628,7 @@ mod tests {
         let c = &scan.candidates[0];
         assert_eq!((c.name.as_str(), c.minecraft_version.as_str(), c.loader), ("My Pack", "1.21.1", Some(Loader::Neoforge)));
         assert_eq!(c.size_bytes, 5);
+        assert_eq!(c.settings, vec!["記憶體 1024–6144 MB"]);
         assert!(c.error.is_none());
 
         let out = dir.path().join("copy");
@@ -597,7 +648,10 @@ mod tests {
             &instances.join("instgroups.json"),
             &json!({"formatVersion": "1", "groups": {"Modpacks": {"hidden": true, "instances": ["fab"]}, "Unused": {"hidden": false, "instances": []}}}).to_string(),
         );
-        write(&instances.join("fab").join("instance.cfg"), "[General]\nname=Fabric 世界\niconKey=fab\n");
+        write(
+            &instances.join("fab").join("instance.cfg"),
+            "[General]\nname=Fabric 世界\niconKey=fab\nOverrideMemory=true\nMinMemAlloc=2048\nMaxMemAlloc=8192\nOverrideJavaArgs=true\nJvmArgs=\"-XX:+UseG1GC -Dfoo=1\"\n",
+        );
         write(
             &instances.join("fab").join("mmc-pack.json"),
             &json!({"components": [{"uid": "org.lwjgl3", "version": "3.3.3"}, {"uid": "net.minecraft", "version": "1.21.1"}, {"uid": "net.fabricmc.intermediary", "version": "1.21.1"}, {"uid": "net.fabricmc.fabric-loader", "version": "0.16.5"}]}).to_string(),
@@ -621,7 +675,11 @@ mod tests {
         assert_eq!(q.warnings.len(), 2);
         assert_eq!(scan.groups, vec![InstanceGroup { name: "Modpacks".into(), collapsed: true }]);
 
+        assert_eq!(fab.settings, vec!["記憶體 2048–8192 MB", "JVM 參數 2 個"]);
+        assert!(q.settings.is_empty());
         let plan = plan(ImportLauncher::Prism, &instances.join("fab")).unwrap();
+        assert_eq!(plan.launch.memory, Some((2048, 8192)));
+        assert_eq!(plan.launch.jvm_args, Some(vec!["-XX:+UseG1GC".to_string(), "-Dfoo=1".to_string()]));
         assert_eq!(plan.game_dir.unwrap(), instances.join("fab").join(".minecraft"));
         assert!(super::plan(ImportLauncher::Prism, &instances.join("q")).is_err());
         // Picking the instances folder or one instance works too.

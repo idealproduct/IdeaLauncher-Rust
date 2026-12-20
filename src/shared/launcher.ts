@@ -68,6 +68,7 @@ export interface ImportCandidate {
   icon?: string | null;
   sizeBytes: number;
   warnings: string[];
+  settings: string[];
   error?: string | null;
 }
 

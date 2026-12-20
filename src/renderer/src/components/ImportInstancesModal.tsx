@@ -300,6 +300,11 @@ export default function ImportInstancesModal({
                         {c.loaderLabel && ` · ${c.loaderLabel}`}
                         {` · ${formatBytes(c.sizeBytes)}`}
                       </div>
+                      {c.settings.length > 0 && (
+                        <div className="import-item-meta">
+                          沿用原本的設定：{c.settings.join("、")}
+                        </div>
+                      )}
                       {c.error && (
                         <div className="import-item-error">{c.error}</div>
                       )}

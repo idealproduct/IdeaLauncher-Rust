@@ -10,7 +10,7 @@ use super::settings::{DownloadSettings, DownloadSettingsStore};
 use super::types::*;
 use crate::events::{emit, names, SharedSink};
 use crate::instances::{CreateInstancePayload, InstanceService};
-use crate::launcher::Loader;
+use crate::launcher::{Loader, SettingKey};
 use crate::logs::{LogLevel, Logs};
 use anyhow::{anyhow, bail, Result};
 use futures::future::BoxFuture;
@@ -600,7 +600,7 @@ impl ContentService {
                     let concurrency = state.lock().unwrap().concurrency;
                     let commit_ctx = ctx.clone();
                     let progress_ctx = ctx.clone();
-                    let (game_dir, icon) = (plan.game_dir.clone(), plan.icon.clone());
+                    let (game_dir, icon, launch) = (plan.game_dir.clone(), plan.icon.clone(), plan.launch.clone());
                     let record = instances
                         .create(
                             CreateInstancePayload {
@@ -625,6 +625,15 @@ impl ContentService {
                                     }
                                     instance.icon = icon;
                                     instance.group = group;
+                                    if let Some((min, max)) = launch.memory {
+                                        instance.min_memory = min;
+                                        instance.max_memory = max;
+                                        instance.inherited_settings.retain(|k| *k != SettingKey::Memory);
+                                    }
+                                    if let Some(args) = launch.jvm_args {
+                                        instance.jvm_args = args;
+                                        instance.inherited_settings.retain(|k| *k != SettingKey::JvmArgs);
+                                    }
                                     Ok(instance)
                                 }
                                 .boxed()
