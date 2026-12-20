@@ -3,7 +3,7 @@ resolver = "2"
 members = ["crates/idea-core", "src-tauri"]
 
 [workspace.package]
-version = "1.0.3"
+version = "1.0.4"
 edition = "2021"
 authors = ["denzi"]
 license = "MIT"

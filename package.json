@@ -1,6 +1,6 @@
 {
   "name": "idealauncher",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "private": true,
   "description": "A Minecraft launcher built with Tauri (Rust) and React.",
   "author": "denzi",

@@ -1,5 +1,28 @@
 # IdeaLauncher Release Notes
 
+## 1.0.4 - 2026-12-20
+
+- **Background settings and 真透明**: Settings has a new background picker. The
+  frosted glass theme turns every surface into glass, and 真透明 makes the
+  window itself see-through, so the wallpaper (including Lively Wallpaper /
+  Wallpaper Engine live wallpapers) shows behind the launcher while desktop
+  icons and other windows stay hidden. Text, buttons and muted text switch
+  between dark and light to stay readable over bright or dark wallpaper.
+  The WebView now renders on the dedicated GPU.
+- **Instance groups and import**: sort instances into groups (rename and
+  delete from the group header, or set a group on the instance's settings
+  page), and import instances from CurseForge and Prism Launcher with their
+  memory and JVM arguments. Instance cards are compact tiles: double-click to
+  launch, single click to open the details.
+- **Server shortcuts**: bind an instance to a server and join it straight
+  from the home page. Add and remove shortcuts yourself.
+- **Crash diagnosis**: after a crash the launcher reads the log, recognizes the
+  dependency and loading errors of every mod loader, and explains what went
+  wrong.
+- **Automatic updates** can now be turned on or off, and are off by default.
+- The launcher reopens on the page it was closed on, and the home page no
+  longer has the hero banner.
+
 ## 1.0.3 - 2026-12-20
 
 - **Content management**: each instance has a new "內容管理" tab that lists
