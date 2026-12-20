@@ -104,6 +104,7 @@ pub fn run() {
             commands::get_minecraft_versions,
             commands::get_gpus,
             commands::appearance_set_clear_mode,
+            commands::appearance_backdrop_luma,
             commands::get_instances,
             commands::open_instance_directory,
             commands::open_content_directory,

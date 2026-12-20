@@ -159,9 +159,9 @@ export default function Settings(): React.JSX.Element {
 
   return (
     <main className="launcher-page settings-page">
-      <div className="page-eyebrow">MAKE IT YOURS</div>
+      <div className="page-eyebrow" data-adaptive-tone>MAKE IT YOURS</div>
       <div className="settings-heading">
-        <div>
+        <div data-adaptive-tone>
           <h1>設定</h1>
           <p className="page-description">管理啟動偏好與背景下載。</p>
         </div>
@@ -179,6 +179,12 @@ export default function Settings(): React.JSX.Element {
       </div>
       <Tabs
         activeKey={tab}
+        // Only the tab bar sits on the wallpaper; the panels are cards.
+        renderTabBar={(props, DefaultTabBar) => (
+          <div data-adaptive-tone>
+            <DefaultTabBar {...props} />
+          </div>
+        )}
         onChange={setTab}
         items={[
           {

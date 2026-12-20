@@ -545,7 +545,7 @@ export default function Instances(): React.JSX.Element {
       <div hidden={isSettingsOpen}>
         {/* <!-- 頁面標題 --> */}
         <header className="relative mb-6 flex items-start justify-between">
-          <div>
+          <div data-adaptive-tone>
             <h1 className="text-2xl font-bold tracking-tight">我的遊戲實例</h1>
             <p className="text-slate-400 text-sm">
               管理你的 Minecraft 世界，選擇實例即可調整設定。
@@ -801,7 +801,7 @@ export default function Instances(): React.JSX.Element {
       {isSettingsOpen && selectedInstance && (
         <section className="instance-detail-page" aria-label="Instance detail">
           <header className="detail-heading">
-            <div>
+            <div data-adaptive-tone>
               <Button
                 type="text"
                 icon={<ArrowLeftOutlined />}

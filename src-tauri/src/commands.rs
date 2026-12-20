@@ -134,6 +134,32 @@ pub fn appearance_set_clear_mode(window: tauri::Window, enabled: bool) -> CmdRes
         .map_err(|e| e.to_string())
 }
 
+/// Brightness grid of the wallpaper behind this window (真透明), so text can
+/// switch between light and dark. `None` when minimised or unavailable.
+#[tauri::command]
+pub async fn appearance_backdrop_luma(
+    window: tauri::Window,
+    cols: Option<u32>,
+) -> CmdResult<Option<idea_core::backdrop_luma::LumaGrid>> {
+    if window.is_minimized().unwrap_or(false) || !window.is_visible().unwrap_or(true) {
+        return Ok(None);
+    }
+    // The client area, which is what the page's innerWidth/innerHeight cover.
+    let position = window.inner_position().map_err(|e| e.to_string())?;
+    let size = window.inner_size().map_err(|e| e.to_string())?;
+    let area = idea_core::icon_cutout::Rect {
+        left: position.x,
+        top: position.y,
+        right: position.x + size.width as i32,
+        bottom: position.y + size.height as i32,
+    };
+    let cols = cols.unwrap_or(idea_core::backdrop_luma::DEFAULT_COLUMNS);
+    tokio::task::spawn_blocking(move || idea_core::backdrop_luma::sample(area, cols))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(err)
+}
+
 #[tauri::command]
 pub async fn get_instances(core: State<'_, Core>) -> CmdResult<Vec<InstanceSummary>> {
     Ok(core.instances.list().await)

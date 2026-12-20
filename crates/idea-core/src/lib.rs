@@ -6,6 +6,7 @@
 //! forwards [`events::EventSink`] notifications to the web UI.
 
 pub mod auth;
+pub mod backdrop_luma;
 pub mod concurrency;
 pub mod content;
 pub mod crash;

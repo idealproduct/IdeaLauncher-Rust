@@ -287,7 +287,7 @@ export default function HomeServers(): React.JSX.Element | null {
 
   return (
     <>
-      <div className="home-section-heading">
+      <div className="home-section-heading" data-adaptive-tone>
         <h2>伺服器捷徑</h2>
         <div className="home-section-actions">
           <span>一鍵啟動並加入常玩的伺服器</span>

@@ -286,3 +286,48 @@ html.theme-clear {
 .background-option-text strong .anticon { color: #73ead6; }
 .background-option-text > span { color: #a5b8c3; font-size: 12px; line-height: 1.7; }
 .theme-glass .background-option-text > span { color: #d2e0e6; }
+
+/* ---- 真透明: adaptive tone ---------------------------------------------
+ * Elements marked data-adaptive-tone sit directly on the wallpaper. The
+ * launcher samples the wallpaper's brightness behind them (adaptiveTone.ts)
+ * and sets data-tone="light" over bright areas: dark text, lighter tint.
+ * "dark" keeps the normal light text. */
+html.theme-clear [data-adaptive-tone],
+html.theme-clear [data-adaptive-tone] :is(.launcher-wordmark, h1, h2, h3, p, span, a, .anticon, .ant-btn, .ant-menu-item, .ant-tabs-tab, .ant-tabs-tab-btn) {
+  transition: color 0.3s ease, background-color 0.3s ease, text-shadow 0.3s ease, border-color 0.3s ease;
+}
+html.theme-clear [data-tone="light"],
+html.theme-clear [data-tone="light"] :is(h1, h2, h3, strong),
+html.theme-clear [data-tone="light"] .launcher-wordmark,
+html.theme-clear [data-tone="light"] .ant-btn-variant-text,
+html.theme-clear [data-tone="light"] .ant-btn-variant-text .anticon,
+html.theme-clear [data-tone="light"] .ant-menu-item,
+html.theme-clear [data-tone="light"] .ant-menu-item .anticon,
+html.theme-clear [data-tone="light"] .ant-tabs-tab,
+html.theme-clear [data-tone="light"] .ant-tabs-tab .ant-tabs-tab-btn {
+  color: #0f1b22;
+  text-shadow: 0 1px 10px rgba(255, 255, 255, 0.45);
+}
+html.theme-clear [data-tone="light"] :is(p, .page-description, .text-slate-400),
+html.theme-clear [data-tone="light"] .launcher-wordmark span,
+html.theme-clear .home-section-heading[data-tone="light"] span {
+  color: #2a3a44;
+  text-shadow: none;
+}
+html.theme-clear [data-tone="light"].page-eyebrow,
+html.theme-clear [data-tone="light"] .ant-tabs-tab.ant-tabs-tab-active .ant-tabs-tab-btn {
+  color: #0b6b5d;
+  text-shadow: none;
+}
+html.theme-clear [data-tone="light"] .ant-tabs-ink-bar { background: #0b6b5d; }
+html.theme-clear [data-tone="light"] .ant-tabs-nav::before { border-color: rgba(15, 27, 34, 0.18); }
+html.theme-clear [data-tone="light"] .ant-btn-variant-text:hover { background: rgba(15, 27, 34, 0.08); }
+html.theme-clear [data-tone="light"] .ant-menu-item-selected,
+html.theme-clear [data-tone="light"] .ant-menu-item-selected .anticon { color: #0f1b22; }
+html.theme-clear [data-tone="light"] .ant-menu-item-selected { background: rgba(15, 27, 34, 0.12); }
+html.theme-clear [data-tone="light"] .ant-menu-item:not(.ant-menu-item-selected):hover { background: rgba(15, 27, 34, 0.07); }
+html.theme-clear .launcher-topbar[data-tone="light"],
+html.theme-clear .launcher-sidebar[data-tone="light"].ant-layout-sider {
+  background: linear-gradient(180deg, rgba(236, 244, 247, 0.5), rgba(226, 236, 240, 0.44));
+  border-color: rgba(15, 27, 34, 0.12);
+}

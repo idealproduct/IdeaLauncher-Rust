@@ -137,6 +137,10 @@ declare global {
       getGpuAdapters(): Promise<GpuAdapterSummary[]>;
       /** Truly transparent mode: show only the wallpaper (no icons, no other windows) behind the launcher. */
       setClearMode(enabled: boolean): Promise<void>;
+      /** 真透明: brightness (0–255 luma grid) of the wallpaper behind the window; null when minimised. */
+      getBackdropLuma(
+        cols?: number,
+      ): Promise<import("./adaptiveTone").LumaGrid | null>;
       getInstances(): Promise<InstanceSummary[]>;
       getInstanceGroups(): Promise<InstanceGroup[]>;
       createInstanceGroup(name: string): Promise<InstanceGroup[]>;

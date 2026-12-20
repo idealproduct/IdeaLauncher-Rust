@@ -46,9 +46,9 @@ export default function Downloads(): React.JSX.Element {
   };
   return (
     <main className="launcher-page downloads-page">
-      <div className="page-eyebrow">KEEP YOUR ADVENTURES MOVING</div>
+      <div className="page-eyebrow" data-adaptive-tone>KEEP YOUR ADVENTURES MOVING</div>
       <header className="discover-heading">
-        <div>
+        <div data-adaptive-tone>
           <h1>下載中心</h1>
           <p className="page-description">
             {tasks.filter(isDownloadActive).length} 個處理中項目 ·

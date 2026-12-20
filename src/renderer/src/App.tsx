@@ -38,6 +38,7 @@ import { useDownloads } from "./hooks/useDownloads";
 import { isDownloadActive } from "../../shared/content";
 import { useEffect, useState } from "react";
 import { useAppearance } from "./appearance";
+import { useAdaptiveTone } from "./adaptiveTone";
 
 const { Sider, Content } = Layout;
 
@@ -123,6 +124,9 @@ const App: React.FC = () => {
     document.documentElement.classList.toggle("theme-glass", glass);
     document.documentElement.classList.toggle("theme-clear", clear);
   }, [clear]);
+
+  // Text on the wallpaper turns dark over bright areas.
+  useAdaptiveTone(clear);
 
   // Truly transparent: only the wallpaper shows behind the window.
   useEffect(() => {
@@ -213,6 +217,7 @@ const App: React.FC = () => {
           collapsedWidth={72}
           trigger={null}
           className="launcher-sidebar"
+          data-adaptive-tone
         >
           <div
             className="launcher-brand"
@@ -274,7 +279,8 @@ const App: React.FC = () => {
                 }
           }
         >
-          <div className="launcher-topbar">
+          {/* Toned as a whole, so its tint and its text always agree. */}
+          <div className="launcher-topbar" data-adaptive-tone>
             <span className="launcher-wordmark">
               IDEA<span>LAUNCHER</span>
             </span>

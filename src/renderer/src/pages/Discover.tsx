@@ -248,9 +248,9 @@ export default function Discover(): React.JSX.Element {
 
   return (
     <main className="launcher-page discover-page">
-      <div className="page-eyebrow">DISCOVER YOUR NEXT WORLD</div>
+      <div className="page-eyebrow" data-adaptive-tone>DISCOVER YOUR NEXT WORLD</div>
       <header className="discover-heading">
-        <div>
+        <div data-adaptive-tone>
           <h1>探索內容</h1>
           <p className="page-description">
             從 CurseForge 尋找新的玩法，或匯入你的模組包。
