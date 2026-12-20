@@ -1936,7 +1936,7 @@ dependencies = [
 
 [[package]]
 name = "idea-core"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "aes-gcm",
  "anyhow",
@@ -1972,7 +1972,7 @@ dependencies = [
 
 [[package]]
 name = "idealauncher"
-version = "1.0.4"
+version = "1.0.5"
 dependencies = [
  "anyhow",
  "discord-rich-presence",

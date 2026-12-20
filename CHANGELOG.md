@@ -1,5 +1,17 @@
 # IdeaLauncher Release Notes
 
+## 1.0.5 - 2026-12-20
+
+- **Data location**: Settings has a new "資料位置" tab. Move the launcher's
+  data (accounts, settings, instances, versions, libraries, assets, Java
+  runtimes) to another folder. Every file is copied and checked before the
+  launcher switches over, the original can be deleted afterwards, and a failed
+  or cancelled move keeps using the original. The launcher restarts after a
+  move.
+- **Installer fix**: installing, updating and uninstalling no longer fail with
+  "Insufficient permissions to close IdeaLauncher" when security software,
+  such as the McAfee firewall, holds the launcher's executable open.
+
 ## 1.0.4 - 2026-12-20
 
 - **Background settings and 真透明**: Settings has a new background picker. The
