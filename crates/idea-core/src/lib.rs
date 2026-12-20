@@ -19,6 +19,7 @@ pub mod installer;
 pub mod integrity;
 pub mod instances;
 pub mod java;
+pub mod l10n;
 pub mod launch;
 pub mod launcher;
 pub mod logs;

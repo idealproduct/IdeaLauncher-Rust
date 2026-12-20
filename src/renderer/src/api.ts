@@ -102,6 +102,17 @@ const api: Window["api"] = {
 
   enqueuePack: (payload) => call("content_enqueue_pack", { payload }),
   getContentConfiguration: () => call("content_configured"),
+  getL10nSettings: () => call("l10n_settings"),
+  saveL10nSettings: (settings, apiKey) =>
+    call("l10n_save_settings", {
+      payload: { settings, apiKey: apiKey ?? null },
+    }),
+  testTranslator: () => call("l10n_test"),
+  translateTexts: (texts) => call("l10n_translate", { texts }),
+  getTranslationCacheInfo: () => call("l10n_cache_info"),
+  clearTranslationCache: () => call("l10n_clear_cache"),
+  setChineseName: (entry) => call("l10n_set_name", { entry }),
+  getCustomChineseNames: () => call("l10n_custom_names"),
   searchContent: (query) => call("content_search", { query }),
   getContentFiles: (payload) => call("content_files", { payload }),
   openContentProject: (projectId) =>

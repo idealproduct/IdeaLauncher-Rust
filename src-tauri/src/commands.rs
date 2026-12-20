@@ -14,6 +14,8 @@ use idea_core::integrity::VerifyReport;
 use idea_core::content::types::*;
 use idea_core::instances::{InstanceSummary, UpdateInstancePayload};
 use idea_core::launcher::{GlobalSettings, GpuAdapterSummary, InstanceProcessState, Loader};
+use idea_core::l10n::names::NameEntry;
+use idea_core::l10n::{CacheInfo, L10nSettings, SaveL10nPayload};
 use idea_core::logs::{LauncherLog, LogLevel};
 use idea_core::Core;
 use serde::{Deserialize, Serialize};
@@ -267,7 +269,7 @@ pub fn content_configured(core: State<'_, Core>) -> Configured {
 
 #[tauri::command]
 pub async fn content_search(core: State<'_, Core>, query: ContentSearch) -> CmdResult<ContentPage<ContentProject>> {
-    core.content.search(query).await.map_err(err)
+    core.search_content(query).await.map_err(err)
 }
 
 #[derive(Deserialize)]
@@ -295,7 +297,54 @@ pub async fn content_open_project(app: AppHandle, core: State<'_, Core>, project
 
 #[tauri::command]
 pub async fn content_local_list(core: State<'_, Core>, instance_id: String) -> CmdResult<Vec<LocalContent>> {
-    core.content.local_content(&instance_id).await.map_err(err)
+    let mut items = core.content.local_content(&instance_id).await.map_err(err)?;
+    for item in &mut items {
+        let name = item.name.clone().unwrap_or_else(|| item.file_name.clone());
+        item.zh_name = core.l10n.chinese_name(None, &name);
+    }
+    Ok(items)
+}
+
+// --------------------------------------------------------- localization --
+
+#[tauri::command]
+pub async fn l10n_settings(core: State<'_, Core>) -> CmdResult<L10nSettings> {
+    Ok(core.l10n.settings().await)
+}
+
+#[tauri::command]
+pub async fn l10n_save_settings(core: State<'_, Core>, payload: SaveL10nPayload) -> CmdResult<L10nSettings> {
+    core.l10n.save_settings(payload).await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn l10n_test(core: State<'_, Core>) -> CmdResult<String> {
+    core.l10n.test().await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn l10n_translate(core: State<'_, Core>, texts: Vec<String>) -> CmdResult<Vec<String>> {
+    core.l10n.translate(texts).await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn l10n_cache_info(core: State<'_, Core>) -> CmdResult<CacheInfo> {
+    Ok(core.l10n.cache_info().await)
+}
+
+#[tauri::command]
+pub async fn l10n_clear_cache(core: State<'_, Core>) -> CmdResult<CacheInfo> {
+    core.l10n.clear_cache().await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn l10n_set_name(core: State<'_, Core>, entry: NameEntry) -> CmdResult<Option<String>> {
+    core.l10n.set_name(entry).await.map_err(err)
+}
+
+#[tauri::command]
+pub fn l10n_custom_names(core: State<'_, Core>) -> Vec<NameEntry> {
+    core.l10n.names().user_entries()
 }
 
 #[tauri::command]

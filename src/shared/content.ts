@@ -32,6 +32,10 @@ export const loaderTags = [
 export interface ContentProject {
   id: number;
   name: string;
+  /** CurseForge slug. */
+  slug: string;
+  /** Traditional Chinese name, when known. */
+  zhName?: string;
   summary: string;
   kind: ContentKind;
   authors: string[];
@@ -162,6 +166,8 @@ export interface LocalContent {
   icon?: string;
   projectId?: number;
   fileId?: number;
+  /** Traditional Chinese name, when known. */
+  zhName?: string;
 }
 export interface ContentUpdate {
   path: string;

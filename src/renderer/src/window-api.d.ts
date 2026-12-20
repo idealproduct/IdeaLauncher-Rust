@@ -1,4 +1,5 @@
 import type { LauncherLog } from "../../shared/logs";
+import type { L10nSettings, NameEntry } from "../../shared/l10n";
 import type { CrashDiagnosis, CrashFixAction } from "../../shared/crash";
 import type {
   ContentSearch,
@@ -96,6 +97,19 @@ declare global {
         name: string;
       }): Promise<{ taskId: string }>;
       getContentConfiguration(): Promise<{ configured: boolean }>;
+      getL10nSettings(): Promise<L10nSettings>;
+      /** `apiKey`: undefined keeps the stored key, "" removes it. */
+      saveL10nSettings(
+        settings: L10nSettings,
+        apiKey?: string,
+      ): Promise<L10nSettings>;
+      testTranslator(): Promise<string>;
+      translateTexts(texts: string[]): Promise<string[]>;
+      getTranslationCacheInfo(): Promise<{ entries: number }>;
+      clearTranslationCache(): Promise<{ entries: number }>;
+      /** Empty `zh` removes the custom name; returns the name now in effect. */
+      setChineseName(entry: NameEntry): Promise<string | null>;
+      getCustomChineseNames(): Promise<NameEntry[]>;
       searchContent(query: ContentSearch): Promise<ContentPage<ContentProject>>;
       getContentFiles(payload: {
         projectId: number;

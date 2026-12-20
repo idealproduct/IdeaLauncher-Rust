@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Button, Form, Spin, Alert, Tabs, Slider, message } from "antd";
 import { SaveOutlined, FolderOpenOutlined } from "@ant-design/icons";
 import LaunchSettingsFields from "../components/LaunchSettingsFields";
+import LocalizationSettings from "../components/LocalizationSettings";
 import { checkForAppUpdate } from "../components/UpdateChecker";
 import { getVersion } from "@tauri-apps/api/app";
 import {
@@ -275,6 +276,11 @@ export default function Settings(): React.JSX.Element {
                 )}
               </>
             ),
+          },
+          {
+            key: "l10n",
+            label: "繁中在地化",
+            children: <LocalizationSettings />,
           },
           {
             key: "about",

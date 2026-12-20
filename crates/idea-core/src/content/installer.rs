@@ -420,6 +420,8 @@ mod tests {
             project: ContentProject {
                 id: project_id,
                 name: format!("P{project_id}"),
+                slug: String::new(),
+                zh_name: None,
                 summary: String::new(),
                 kind: ContentKind::Mod,
                 authors: vec![],
