@@ -4,10 +4,12 @@
 use crate::restricted::RestrictedBrowser;
 use idea_core::auth::AccountSummary;
 use idea_core::content::service::{
-    EnqueueInstancePayload, EnqueuePackPayload, InstallContentPayload, SelectResult, TaskRef,
+    EnqueueInstancePayload, ImportInstancesPayload, EnqueuePackPayload, InstallContentPayload, SelectResult, TaskRef,
 };
 use idea_core::content::local::{ContentUpdate, LocalContent, RemoveContentPayload, ToggleContentPayload};
 use idea_core::content::settings::DownloadSettings;
+use idea_core::groups::InstanceGroup;
+use idea_core::import::{ImportLauncher, ImportLocation, ImportScan};
 use idea_core::integrity::VerifyReport;
 use idea_core::content::types::*;
 use idea_core::instances::{InstanceSummary, UpdateInstancePayload};
@@ -349,4 +351,69 @@ pub struct ImportPayload {
 #[tauri::command]
 pub async fn content_import_pack(core: State<'_, Core>, payload: ImportPayload) -> CmdResult<TaskRef> {
     core.content.import_pack(&payload.token, &payload.name).await.map_err(err)
+}
+
+// --------------------------------------------------------------- groups --
+
+#[tauri::command]
+pub async fn groups_list(core: State<'_, Core>) -> CmdResult<Vec<InstanceGroup>> {
+    Ok(core.instances.groups().await)
+}
+
+#[tauri::command]
+pub async fn groups_create(core: State<'_, Core>, name: String) -> CmdResult<Vec<InstanceGroup>> {
+    core.instances.create_group(&name).await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn groups_rename(core: State<'_, Core>, name: String, new_name: String) -> CmdResult<Vec<InstanceGroup>> {
+    core.instances.rename_group(&name, &new_name).await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn groups_delete(core: State<'_, Core>, name: String) -> CmdResult<Vec<InstanceGroup>> {
+    core.instances.delete_group(&name).await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn groups_set_collapsed(core: State<'_, Core>, name: String, collapsed: bool) -> CmdResult<Vec<InstanceGroup>> {
+    core.instances.set_group_collapsed(&name, collapsed).await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn instance_set_group(
+    core: State<'_, Core>,
+    instance_id: String,
+    group: Option<String>,
+) -> CmdResult<Vec<InstanceGroup>> {
+    core.instances.set_instance_group(&instance_id, group.as_deref()).await.map_err(err)
+}
+
+// --------------------------------------------------------------- import --
+
+#[tauri::command]
+pub fn import_locations() -> Vec<ImportLocation> {
+    idea_core::import::default_locations()
+}
+
+#[tauri::command]
+pub async fn import_choose_directory(app: AppHandle, start: Option<String>) -> CmdResult<Option<String>> {
+    let mut dialog = app.dialog().file().set_title("選擇其他啟動器的實例資料夾");
+    if let Some(start) = start.filter(|s| std::path::Path::new(s).is_dir()) {
+        dialog = dialog.set_directory(start);
+    }
+    Ok(dialog.blocking_pick_folder().and_then(|p| p.into_path().ok()).map(|p| p.to_string_lossy().into_owned()))
+}
+
+#[tauri::command]
+pub async fn import_scan(launcher: ImportLauncher, path: String) -> CmdResult<ImportScan> {
+    tokio::task::spawn_blocking(move || idea_core::import::scan(launcher, std::path::Path::new(&path)))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(err)
+}
+
+#[tauri::command]
+pub async fn import_instances(core: State<'_, Core>, payload: ImportInstancesPayload) -> CmdResult<Vec<TaskRef>> {
+    core.content.import_instances(payload).await.map_err(err)
 }

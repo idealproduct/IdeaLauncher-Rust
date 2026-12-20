@@ -44,6 +44,20 @@ const api: Window["api"] = {
   getMinecraftVersions: () => call("get_minecraft_versions"),
   getGpuAdapters: () => call("get_gpus"),
   getInstances: () => call("get_instances"),
+  getInstanceGroups: () => call("groups_list"),
+  createInstanceGroup: (name) => call("groups_create", { name }),
+  renameInstanceGroup: (name, newName) =>
+    call("groups_rename", { name, newName }),
+  deleteInstanceGroup: (name) => call("groups_delete", { name }),
+  setInstanceGroupCollapsed: (name, collapsed) =>
+    call("groups_set_collapsed", { name, collapsed }),
+  setInstanceGroup: (instanceId, group) =>
+    call("instance_set_group", { instanceId, group: group ?? null }),
+  getImportLocations: () => call("import_locations"),
+  chooseImportDirectory: (start) =>
+    call("import_choose_directory", { start: start ?? null }),
+  scanImport: (launcher, path) => call("import_scan", { launcher, path }),
+  importInstances: (payload) => call("import_instances", { payload }),
   openInstanceDirectory: (instanceId) =>
     call("open_instance_directory", { instanceId }),
   openContentDirectory: (instanceId, folder) =>

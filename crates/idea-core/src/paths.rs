@@ -40,6 +40,9 @@ impl LauncherPaths {
     pub fn download_settings(&self) -> PathBuf {
         self.data.join("download-settings.json")
     }
+    pub fn instance_groups(&self) -> PathBuf {
+        self.data.join("instance-groups.json")
+    }
     pub fn minecraft_root(&self) -> PathBuf {
         self.data.join("minecraft")
     }

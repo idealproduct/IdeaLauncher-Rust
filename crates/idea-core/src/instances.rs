@@ -68,6 +68,9 @@ pub struct InstanceRecord {
     pub offline_username: Option<String>,
     #[serde(default)]
     pub inherited_settings: Vec<SettingKey>,
+    /// Name of the instance group shown in the UI; `None` is ungrouped.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub group: Option<String>,
     /// Unknown fields are preserved on rewrite.
     #[serde(flatten)]
     pub extra: Map<String, Value>,
@@ -106,6 +109,8 @@ pub struct InstanceSummary {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub offline_username: Option<String>,
     pub inherited_settings: Vec<SettingKey>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub group: Option<String>,
 }
 
 impl InstanceSummary {
@@ -125,6 +130,7 @@ impl InstanceSummary {
             offline_mode: record.offline_mode,
             offline_username: record.offline_username.clone(),
             inherited_settings: record.inherited_settings.clone(),
+            group: record.group.clone(),
         }
     }
 }
@@ -273,6 +279,7 @@ pub struct InstanceService {
     pub accounts: AccountManager,
     pub settings: Arc<GlobalSettingsStore>,
     content_locks: Arc<Mutex<HashSet<String>>>,
+    pub(crate) groups_lock: Arc<tokio::sync::Mutex<()>>,
 }
 
 impl InstanceService {
@@ -292,7 +299,7 @@ impl InstanceService {
             emit(state_sink.as_ref(), names::PROCESS_STATE, &state);
         }));
         let settings = Arc::new(GlobalSettingsStore::new(paths.global_settings()));
-        Self { paths, logs, sink, processes, accounts, settings, content_locks: Arc::default() }
+        Self { paths, logs, sink, processes, accounts, settings, content_locks: Arc::default(), groups_lock: Arc::default() }
     }
 
     pub fn minecraft_root(&self) -> PathBuf {
@@ -509,6 +516,7 @@ impl InstanceService {
             offline_mode: false,
             offline_username: None,
             inherited_settings: SETTING_KEYS.to_vec(),
+            group: None,
             extra: Map::new(),
         };
         self.instance_log(&id, &name, format!("開始安裝 Instance：{name} ({})", mc.id));

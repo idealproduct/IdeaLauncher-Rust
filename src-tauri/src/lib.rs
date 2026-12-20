@@ -89,6 +89,16 @@ pub fn run() {
             commands::content_prepare_pack,
             commands::content_discard_pack,
             commands::content_import_pack,
+            commands::groups_list,
+            commands::groups_create,
+            commands::groups_rename,
+            commands::groups_delete,
+            commands::groups_set_collapsed,
+            commands::instance_set_group,
+            commands::import_locations,
+            commands::import_choose_directory,
+            commands::import_scan,
+            commands::import_instances,
         ])
         .run(tauri::generate_context!())
         .expect("error while running IdeaLauncher");

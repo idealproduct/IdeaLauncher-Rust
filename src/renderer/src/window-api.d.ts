@@ -13,6 +13,11 @@ import type {
 import type {
   GlobalSettings,
   GpuAdapterSummary,
+  ImportInstancesPayload,
+  ImportLauncher,
+  ImportLocation,
+  ImportScan,
+  InstanceGroup,
   InstanceSummary,
   InstanceProcessState,
   UpdateInstancePayload,
@@ -126,6 +131,27 @@ declare global {
       }>;
       getGpuAdapters(): Promise<GpuAdapterSummary[]>;
       getInstances(): Promise<InstanceSummary[]>;
+      getInstanceGroups(): Promise<InstanceGroup[]>;
+      createInstanceGroup(name: string): Promise<InstanceGroup[]>;
+      renameInstanceGroup(
+        name: string,
+        newName: string,
+      ): Promise<InstanceGroup[]>;
+      deleteInstanceGroup(name: string): Promise<InstanceGroup[]>;
+      setInstanceGroupCollapsed(
+        name: string,
+        collapsed: boolean,
+      ): Promise<InstanceGroup[]>;
+      setInstanceGroup(
+        instanceId: string,
+        group?: string,
+      ): Promise<InstanceGroup[]>;
+      getImportLocations(): Promise<ImportLocation[]>;
+      chooseImportDirectory(start?: string): Promise<string | null>;
+      scanImport(launcher: ImportLauncher, path: string): Promise<ImportScan>;
+      importInstances(
+        payload: ImportInstancesPayload,
+      ): Promise<{ taskId: string }[]>;
       openInstanceDirectory(instanceId: string): Promise<void>;
       openContentDirectory(instanceId: string, folder: string): Promise<void>;
       verifyInstance(instanceId: string): Promise<VerifyReport>;

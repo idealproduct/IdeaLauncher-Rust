@@ -78,6 +78,25 @@ pub struct EnqueueInstancePayload {
     pub loader: Option<Loader>,
 }
 
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImportInstanceRequest {
+    pub launcher: crate::import::ImportLauncher,
+    pub source_path: String,
+    pub name: String,
+    #[serde(default)]
+    pub group: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImportInstancesPayload {
+    pub instances: Vec<ImportInstanceRequest>,
+    /// Groups to create (with their collapsed state) before importing.
+    #[serde(default)]
+    pub groups: Vec<crate::groups::InstanceGroup>,
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TaskRef {
@@ -543,6 +562,88 @@ impl ContentService {
             .boxed()
         });
         self.enqueue(&task_name, TaskKind::Instance, run, None).await
+    }
+
+    /// Imports instances of other launchers: one background task each, which
+    /// installs the same Minecraft and loader version and then copies the
+    /// game directory. Groups are created first so they keep their order.
+    pub async fn import_instances(&self, payload: ImportInstancesPayload) -> Result<Vec<TaskRef>> {
+        if payload.instances.is_empty() {
+            bail!("請至少選擇一個實例");
+        }
+        self.instances.ensure_groups(payload.groups.clone()).await?;
+        let mut refs = vec![];
+        for request in payload.instances {
+            let name = request.name.trim().to_string();
+            if name.is_empty() || name.chars().count() > 120 {
+                bail!("請輸入 1–120 字的實例名稱");
+            }
+            let source = PathBuf::from(&request.source_path);
+            let launcher = request.launcher;
+            let plan = {
+                let source = source.clone();
+                tokio::task::spawn_blocking(move || crate::import::plan(launcher, &source)).await??
+            };
+            let group = match request.group.as_deref() {
+                Some(g) => crate::groups::normalize_group_name(g)?,
+                None => None,
+            };
+            let instances = self.instances.clone();
+            let task_name = name.clone();
+            let run: RunFn = Arc::new(move |state, ctx| {
+                let (instances, plan, name, group) = (instances.clone(), plan.clone(), name.clone(), group.clone());
+                async move {
+                    ctx.update(|t| {
+                        t.status = DownloadStatus::Installing;
+                        t.message = format!("匯入中：安裝 Minecraft {}（{}）…", plan.minecraft_version, plan.loader.as_str());
+                    })?;
+                    let concurrency = state.lock().unwrap().concurrency;
+                    let commit_ctx = ctx.clone();
+                    let progress_ctx = ctx.clone();
+                    let (game_dir, icon) = (plan.game_dir.clone(), plan.icon.clone());
+                    let record = instances
+                        .create(
+                            CreateInstancePayload {
+                                name,
+                                version: plan.minecraft_version.clone(),
+                                loader: Some(plan.loader),
+                                loader_version: plan.loader_version.clone(),
+                            },
+                            ctx.cancel.clone(),
+                            concurrency,
+                            Some(Box::new(move |mut instance| {
+                                async move {
+                                    commit_ctx.commit()?;
+                                    if let Some(source) = game_dir {
+                                        commit_ctx.update(|t| {
+                                            t.message = "複製遊戲檔案（模組、設定、存檔）…".into();
+                                            t.percent = 99.0;
+                                        })?;
+                                        let target = PathBuf::from(&instance.game_path);
+                                        tokio::task::spawn_blocking(move || crate::import::copy_game_dir(&source, &target))
+                                            .await??;
+                                    }
+                                    instance.icon = icon;
+                                    instance.group = group;
+                                    Ok(instance)
+                                }
+                                .boxed()
+                            })),
+                            Some(Arc::new(move |percent| {
+                                let _ = progress_ctx.update(|t| {
+                                    t.percent = (percent * 0.98).min(98.0);
+                                    t.status = DownloadStatus::Installing;
+                                });
+                            })),
+                        )
+                        .await?;
+                    Ok(Some(record.id))
+                }
+                .boxed()
+            });
+            refs.push(self.enqueue(&task_name, TaskKind::Instance, run, None).await?);
+        }
+        Ok(refs)
     }
 
     pub fn configured(&self) -> bool {

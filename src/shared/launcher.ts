@@ -35,12 +35,56 @@ export interface InstanceSummary extends LaunchSettings {
   offlineMode: boolean;
   offlineUsername?: string;
   inheritedSettings: SettingKey[];
+  group?: string;
 }
 
 export type UpdateInstancePayload = Omit<
   InstanceSummary,
-  "minecraftVersion" | "loader" | "javaMajorVersion"
+  "minecraftVersion" | "loader" | "javaMajorVersion" | "group"
 >;
+
+export interface InstanceGroup {
+  name: string;
+  collapsed: boolean;
+}
+
+export type ImportLauncher = "curseforge" | "prism";
+
+export interface ImportLocation {
+  launcher: ImportLauncher;
+  path: string;
+  found: boolean;
+}
+
+export interface ImportCandidate {
+  launcher: ImportLauncher;
+  sourcePath: string;
+  name: string;
+  minecraftVersion: string;
+  loader?: InstanceSummary["loader"] | null;
+  loaderLabel: string;
+  loaderVersion?: string | null;
+  group?: string | null;
+  icon?: string | null;
+  sizeBytes: number;
+  warnings: string[];
+  error?: string | null;
+}
+
+export interface ImportScan {
+  candidates: ImportCandidate[];
+  groups: InstanceGroup[];
+}
+
+export interface ImportInstancesPayload {
+  instances: {
+    launcher: ImportLauncher;
+    sourcePath: string;
+    name: string;
+    group?: string;
+  }[];
+  groups: InstanceGroup[];
+}
 
 export interface GpuAdapterSummary {
   id: string;

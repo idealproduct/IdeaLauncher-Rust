@@ -3,7 +3,12 @@ import { openLogs } from "../components/LogWindow";
 import { useState, useEffect } from "react";
 import {
   ArrowLeftOutlined,
+  DownOutlined,
   FileTextOutlined,
+  FolderOutlined,
+  ImportOutlined,
+  MoreOutlined,
+  RightOutlined,
   FolderOpenOutlined,
   SafetyCertificateOutlined,
   SaveOutlined,
@@ -12,6 +17,7 @@ import {
   Alert,
   Button,
   Checkbox,
+  Dropdown,
   Form,
   Input,
   Modal,
@@ -22,6 +28,7 @@ import {
   message,
 } from "antd";
 import ContentManager from "../components/ContentManager";
+import ImportInstancesModal from "../components/ImportInstancesModal";
 import type { MinecraftVersion } from "../window-api";
 import LaunchSettingsFields from "../components/LaunchSettingsFields";
 import ProcessStatus from "../components/ProcessStatus";
@@ -32,8 +39,15 @@ import {
   resolveLaunchSettings,
   validateLaunchSettings,
   type GlobalSettings,
+  type InstanceGroup,
   type SettingKey,
 } from "../../../shared/launcher";
+
+const UNGROUPED = "\u0000ungrouped";
+
+type GroupDialog =
+  | { mode: "create"; instanceId?: string }
+  | { mode: "rename"; original: string };
 
 type Instance = Awaited<ReturnType<typeof window.api.getInstances>>[number];
 type GpuAdapter = Awaited<ReturnType<typeof window.api.getGpuAdapters>>[number];
@@ -82,6 +96,12 @@ export default function Instances(): React.JSX.Element {
   const [pendingLaunches, setPendingLaunches] = useState<string[]>([]);
   const [detailTab, setDetailTab] = useState("settings");
   const [verifying, setVerifying] = useState<string[]>([]);
+  const [groups, setGroups] = useState<InstanceGroup[]>([]);
+  const [isImportOpen, setIsImportOpen] = useState(false);
+  const [groupDialog, setGroupDialog] = useState<GroupDialog | null>(null);
+  const [groupName, setGroupName] = useState("");
+  const [isSavingGroup, setIsSavingGroup] = useState(false);
+  const [dropTarget, setDropTarget] = useState<string | null>(null);
   const {
     states: processStates,
     loading: processesLoading,
@@ -89,7 +109,12 @@ export default function Instances(): React.JSX.Element {
   } = useProcessStates();
   const fetchInstances = async (): Promise<void> => {
     try {
-      setInstances(await window.api.getInstances());
+      const [list, groupList] = await Promise.all([
+        window.api.getInstances(),
+        window.api.getInstanceGroups(),
+      ]);
+      setInstances(list);
+      setGroups(groupList);
     } catch (error) {
       console.error("Failed to load instances in renderer:", error);
       message.error("無法載入 Instance 清單");
@@ -260,6 +285,182 @@ export default function Instances(): React.JSX.Element {
     );
   };
 
+  const runGroupAction = async (
+    action: () => Promise<InstanceGroup[]>,
+  ): Promise<void> => {
+    try {
+      setGroups(await action());
+      setInstances(await window.api.getInstances());
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : "分組操作失敗");
+    }
+  };
+
+  const moveToGroup = (instanceId: string, group?: string): Promise<void> =>
+    runGroupAction(() => window.api.setInstanceGroup(instanceId, group));
+
+  const openGroupDialog = (dialog: GroupDialog): void => {
+    setGroupDialog(dialog);
+    setGroupName(dialog.mode === "rename" ? dialog.original : "");
+  };
+
+  const submitGroupDialog = async (): Promise<void> => {
+    if (!groupDialog) return;
+    const name = groupName.trim();
+    if (!name) {
+      message.warning("請輸入分組名稱");
+      return;
+    }
+    setIsSavingGroup(true);
+    try {
+      if (groupDialog.mode === "rename") {
+        setGroups(
+          await window.api.renameInstanceGroup(groupDialog.original, name),
+        );
+      } else {
+        setGroups(await window.api.createInstanceGroup(name));
+        if (groupDialog.instanceId)
+          setGroups(
+            await window.api.setInstanceGroup(groupDialog.instanceId, name),
+          );
+      }
+      setInstances(await window.api.getInstances());
+      setGroupDialog(null);
+    } catch (error) {
+      message.error(error instanceof Error ? error.message : "分組操作失敗");
+    } finally {
+      setIsSavingGroup(false);
+    }
+  };
+
+  const confirmDeleteGroup = (name: string, count: number): void => {
+    Modal.confirm({
+      title: `刪除分組「${name}」？`,
+      content:
+        count > 0
+          ? `裡面的 ${count} 個實例會移到「未分組」，實例本身不會被刪除。`
+          : "這個分組是空的。",
+      okText: "刪除分組",
+      okButtonProps: { danger: true },
+      cancelText: "取消",
+      className: "dark-modal",
+      onOk: () => runGroupAction(() => window.api.deleteInstanceGroup(name)),
+    });
+  };
+
+  const groupMenu = (instance: Instance) => ({
+    items: [
+      ...groups.map((g) => ({
+        key: `g:${g.name}`,
+        label: g.name,
+        disabled: instance.group === g.name,
+      })),
+      ...(groups.length > 0 ? [{ type: "divider" as const }] : []),
+      { key: "none", label: "移出分組", disabled: !instance.group },
+      { key: "new", label: "新增分組…" },
+    ],
+    onClick: ({
+      key,
+      domEvent,
+    }: {
+      key: string;
+      domEvent: React.SyntheticEvent;
+    }) => {
+      domEvent.stopPropagation();
+      if (key === "new") openGroupDialog({ mode: "create", instanceId: instance.id });
+      else if (key === "none") void moveToGroup(instance.id, undefined);
+      else void moveToGroup(instance.id, key.slice(2));
+    },
+  });
+
+  const renderCard = (instance: Instance): React.JSX.Element => (
+      <article
+        key={instance.id}
+        draggable
+        onDragStart={(event) => {
+          event.dataTransfer.setData("text/x-instance-id", instance.id);
+          event.dataTransfer.effectAllowed = "move";
+        }}
+        className="group relative flex min-h-52 cursor-pointer flex-col justify-between overflow-hidden rounded-xl border border-slate-800 bg-slate-800/50 p-5 transition-all duration-300 hover:-translate-y-1 hover:border-slate-700 hover:shadow-xl hover:shadow-indigo-500/10"
+        onClick={() => openInstanceSettings(instance)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" || event.key === " ")
+            openInstanceSettings(instance);
+        }}
+        role="button"
+        tabIndex={0}
+      >
+        <div>
+          <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-indigo-600/20 text-indigo-400 transition-colors group-hover:bg-indigo-600 group-hover:text-white">
+            <InstanceImage icon={instance.icon} name={instance.name} />
+          </div>
+          <div className="flex items-start justify-between gap-3">
+            <h2
+              className="min-w-0 truncate text-lg font-semibold text-white"
+              title={instance.name}
+            >
+              {instance.name}
+            </h2>
+            <ProcessStatus state={processStates[instance.id]} />
+          </div>
+          <dl className="mt-3 space-y-1 text-sm text-slate-400">
+            <div className="flex justify-between gap-4">
+              <dt>Minecraft</dt>
+              <dd className="text-slate-200">
+                {instance.minecraftVersion}
+              </dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt>Loader</dt>
+              <dd className="capitalize text-slate-200">
+                {instance.loader}
+              </dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt>Java</dt>
+              <dd className="text-slate-200">
+                {instance.javaMajorVersion}{" "}
+                {instance.javaPathOverride ? "(覆寫)" : "(自動)"}
+              </dd>
+            </div>
+            <div className="flex justify-between gap-4">
+              <dt>模式</dt>
+              <dd className="text-slate-200">
+                {instance.offlineMode ? "離線" : "線上"}
+              </dd>
+            </div>
+          </dl>
+        </div>
+        <div className="mt-6 flex items-center justify-between gap-2 border-t border-slate-700/50 pt-4">
+          <div
+            className="flex items-center gap-2"
+            onClick={(event) => event.stopPropagation()}
+            onKeyDown={(event) => event.stopPropagation()}
+          >
+            <Dropdown menu={groupMenu(instance)} trigger={["click"]}>
+              <Button
+                type="text"
+                size="small"
+                icon={<FolderOutlined />}
+                title="移動到分組"
+                className="instance-group-button"
+              >
+                <span className="instance-group-label">
+                  {instance.group ?? "未分組"}
+                </span>
+              </Button>
+            </Dropdown>
+          </div>
+          <div
+            onClick={(event) => event.stopPropagation()}
+            onKeyDown={(event) => event.stopPropagation()}
+          >
+            {processControls(instance.id)}
+          </div>
+        </div>
+      </article>
+  );
+
   const handleSaveSettings = async (): Promise<void> => {
     if (!selectedInstance || !editingName.trim()) {
       message.warning("請輸入 Instance 名稱");
@@ -345,6 +546,18 @@ export default function Instances(): React.JSX.Element {
               <FileTextOutlined className="h-4 w-4" />
               開啟日誌
             </button>
+            <Button
+              icon={<FolderOutlined />}
+              onClick={() => openGroupDialog({ mode: "create" })}
+            >
+              新增分組
+            </Button>
+            <Button
+              icon={<ImportOutlined />}
+              onClick={() => setIsImportOpen(true)}
+            >
+              從其他啟動器匯入
+            </Button>
             <button
               onClick={showModal}
               className="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-lg shadow-indigo-500/20 transition-all hover:bg-indigo-500 active:scale-95 flex items-center gap-2"
@@ -376,74 +589,115 @@ export default function Instances(): React.JSX.Element {
           <div className="rounded-xl border border-dashed border-slate-700 px-6 py-12 text-center">
             <p className="text-sm text-slate-400">目前沒有 Instance</p>
             <p className="mt-1 text-xs text-slate-500">
-              點擊右上角「新增 Instance」開始建立。
+              點擊右上角「新增 Instance」開始建立，或從 CurseForge、Prism Launcher 匯入。
             </p>
           </div>
-        ) : (
+        ) : groups.length === 0 ? (
           <div className="instance-grid">
-            {instances.map((instance) => (
-              <article
-                key={instance.id}
-                className="group relative flex min-h-52 cursor-pointer flex-col justify-between overflow-hidden rounded-xl border border-slate-800 bg-slate-800/50 p-5 transition-all duration-300 hover:-translate-y-1 hover:border-slate-700 hover:shadow-xl hover:shadow-indigo-500/10"
-                onClick={() => openInstanceSettings(instance)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter" || event.key === " ")
-                    openInstanceSettings(instance);
-                }}
-                role="button"
-                tabIndex={0}
-              >
-                <div>
-                  <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-indigo-600/20 text-indigo-400 transition-colors group-hover:bg-indigo-600 group-hover:text-white">
-                    <InstanceImage icon={instance.icon} name={instance.name} />
-                  </div>
-                  <div className="flex items-start justify-between gap-3">
-                    <h2
-                      className="min-w-0 truncate text-lg font-semibold text-white"
-                      title={instance.name}
+            {instances.map(renderCard)}
+          </div>
+        ) : (
+          <div className="instance-groups">
+            {[...groups.map((g) => g.name), UNGROUPED].map((name) => {
+              const members = instances.filter((instance) =>
+                name === UNGROUPED
+                  ? !instance.group ||
+                    !groups.some((g) => g.name === instance.group)
+                  : instance.group === name,
+              );
+              if (name === UNGROUPED && members.length === 0) return null;
+              const group = groups.find((g) => g.name === name);
+              const collapsed = !!group?.collapsed;
+              return (
+                <section
+                  key={name}
+                  className={
+                    dropTarget === name
+                      ? "instance-group drop-target"
+                      : "instance-group"
+                  }
+                  onDragOver={(event) => {
+                    if (!event.dataTransfer.types.includes("text/x-instance-id"))
+                      return;
+                    event.preventDefault();
+                    setDropTarget(name);
+                  }}
+                  onDragLeave={(event) => {
+                    if (!event.currentTarget.contains(event.relatedTarget as Node))
+                      setDropTarget(null);
+                  }}
+                  onDrop={(event) => {
+                    event.preventDefault();
+                    setDropTarget(null);
+                    const id = event.dataTransfer.getData("text/x-instance-id");
+                    const instance = instances.find((i) => i.id === id);
+                    const target = name === UNGROUPED ? undefined : name;
+                    if (instance && instance.group !== target)
+                      void moveToGroup(id, target);
+                  }}
+                >
+                  <header className="instance-group-header">
+                    <button
+                      type="button"
+                      className="instance-group-toggle"
+                      aria-expanded={!collapsed}
+                      disabled={!group}
+                      onClick={() =>
+                        group &&
+                        void runGroupAction(() =>
+                          window.api.setInstanceGroupCollapsed(
+                            name,
+                            !collapsed,
+                          ),
+                        )
+                      }
                     >
-                      {instance.name}
-                    </h2>
-                    <ProcessStatus state={processStates[instance.id]} />
-                  </div>
-                  <dl className="mt-3 space-y-1 text-sm text-slate-400">
-                    <div className="flex justify-between gap-4">
-                      <dt>Minecraft</dt>
-                      <dd className="text-slate-200">
-                        {instance.minecraftVersion}
-                      </dd>
-                    </div>
-                    <div className="flex justify-between gap-4">
-                      <dt>Loader</dt>
-                      <dd className="capitalize text-slate-200">
-                        {instance.loader}
-                      </dd>
-                    </div>
-                    <div className="flex justify-between gap-4">
-                      <dt>Java</dt>
-                      <dd className="text-slate-200">
-                        {instance.javaMajorVersion}{" "}
-                        {instance.javaPathOverride ? "(覆寫)" : "(自動)"}
-                      </dd>
-                    </div>
-                    <div className="flex justify-between gap-4">
-                      <dt>模式</dt>
-                      <dd className="text-slate-200">
-                        {instance.offlineMode ? "離線" : "線上"}
-                      </dd>
-                    </div>
-                  </dl>
-                </div>
-                <div className="mt-6 flex items-center justify-end border-t border-slate-700/50 pt-4">
-                  <div
-                    onClick={(event) => event.stopPropagation()}
-                    onKeyDown={(event) => event.stopPropagation()}
-                  >
-                    {processControls(instance.id)}
-                  </div>
-                </div>
-              </article>
-            ))}
+                      {group &&
+                        (collapsed ? <RightOutlined /> : <DownOutlined />)}
+                      <span className="instance-group-name">
+                        {group ? name : "未分組"}
+                      </span>
+                      <span className="instance-group-count">
+                        {members.length}
+                      </span>
+                    </button>
+                    {group && (
+                      <Dropdown
+                        trigger={["click"]}
+                        menu={{
+                          items: [
+                            { key: "rename", label: "重新命名" },
+                            { key: "delete", label: "刪除分組", danger: true },
+                          ],
+                          onClick: ({ key }) => {
+                            if (key === "rename")
+                              openGroupDialog({ mode: "rename", original: name });
+                            else confirmDeleteGroup(name, members.length);
+                          },
+                        }}
+                      >
+                        <Button
+                          type="text"
+                          size="small"
+                          icon={<MoreOutlined />}
+                          aria-label={`${name} 分組選項`}
+                        />
+                      </Dropdown>
+                    )}
+                  </header>
+                  {!collapsed &&
+                    (members.length === 0 ? (
+                      <p className="instance-group-empty">
+                        這個分組還沒有實例，可以把實例卡片拖曳到這裡。
+                      </p>
+                    ) : (
+                      <div className="instance-grid">
+                        {members.map(renderCard)}
+                      </div>
+                    ))}
+                </section>
+              );
+            })}
           </div>
         )}
       </div>
@@ -742,6 +996,37 @@ export default function Instances(): React.JSX.Element {
           />
         </section>
       )}
+
+      <ImportInstancesModal
+        open={isImportOpen}
+        onClose={() => setIsImportOpen(false)}
+        onImported={() => void fetchInstances()}
+      />
+
+      <Modal
+        title={
+          <span className="text-white">
+            {groupDialog?.mode === "rename" ? "重新命名分組" : "新增分組"}
+          </span>
+        }
+        open={!!groupDialog}
+        onOk={() => void submitGroupDialog()}
+        onCancel={() => setGroupDialog(null)}
+        confirmLoading={isSavingGroup}
+        okText={groupDialog?.mode === "rename" ? "重新命名" : "建立"}
+        cancelText="取消"
+        className="dark-modal"
+        destroyOnHidden
+      >
+        <Input
+          autoFocus
+          maxLength={60}
+          value={groupName}
+          placeholder="分組名稱，例如：模組包、生存、測試"
+          onChange={(event) => setGroupName(event.target.value)}
+          onPressEnter={() => void submitGroupDialog()}
+        />
+      </Modal>
 
       <Modal
         title={<span className="text-white">刪除 Instance</span>}
