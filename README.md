@@ -54,8 +54,8 @@ More features are planned as development continues.
 ## Installation
 
 ```bash
-git clone https://github.com/idealproduct/IdeaLauncher.git
-cd IdeaLauncher
+git clone https://github.com/idealproduct/IdeaLauncher-Rust.git
+cd IdeaLauncher-Rust
 pnpm install
 ```
 

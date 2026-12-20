@@ -1,6 +1,6 @@
 # IdeaLauncher Release Notes
 
-## Unreleased
+## 1.0.3 - 2026-12-20
 
 - **Content management**: each instance has a new "內容管理" tab that lists
   its mods, resource packs and shader packs with the name, version and icon
