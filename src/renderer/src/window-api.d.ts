@@ -1,4 +1,5 @@
 import type { LauncherLog } from "../../shared/logs";
+import type { CrashDiagnosis, CrashFixAction } from "../../shared/crash";
 import type {
   ContentSearch,
   ContentProject,
@@ -178,6 +179,12 @@ declare global {
       onProcessState(
         callback: (state: InstanceProcessState) => void,
       ): () => void;
+      diagnoseCrash(instanceId: string): Promise<CrashDiagnosis | null>;
+      applyCrashFix(
+        instanceId: string,
+        action: CrashFixAction,
+      ): Promise<string>;
+      openCrashFile(instanceId: string, path: string): Promise<void>;
       getGlobalSettings(): Promise<GlobalSettings>;
       saveGlobalSettings(settings: GlobalSettings): Promise<GlobalSettings>;
       deleteInstance(

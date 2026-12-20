@@ -10,8 +10,9 @@ pub fn recommended_concurrency() -> usize {
     recommend_concurrency(cores, total_memory())
 }
 
+/// Physical memory in bytes.
 #[cfg(windows)]
-fn total_memory() -> u64 {
+pub fn total_memory() -> u64 {
     use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
     unsafe {
         let mut status: MEMORYSTATUSEX = std::mem::zeroed();
@@ -24,7 +25,7 @@ fn total_memory() -> u64 {
 }
 
 #[cfg(not(windows))]
-fn total_memory() -> u64 {
+pub fn total_memory() -> u64 {
     std::fs::read_to_string("/proc/meminfo")
         .ok()
         .and_then(|text| {

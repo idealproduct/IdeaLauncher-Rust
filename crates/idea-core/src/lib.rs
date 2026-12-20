@@ -8,6 +8,7 @@
 pub mod auth;
 pub mod concurrency;
 pub mod content;
+pub mod crash;
 pub mod events;
 pub mod gpu;
 pub mod groups;

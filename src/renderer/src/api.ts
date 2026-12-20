@@ -75,6 +75,11 @@ const api: Window["api"] = {
   stopInstance: (instanceId) => call("stop_instance", { instanceId }),
   getProcessStates: () => call("get_process_states"),
   onProcessState: (cb) => subscribe("instance-process-state", cb),
+  diagnoseCrash: (instanceId) => call("crash_diagnose", { instanceId }),
+  applyCrashFix: (instanceId, action) =>
+    call("crash_apply_fix", { instanceId, action }),
+  openCrashFile: (instanceId, path) =>
+    call("crash_open_file", { instanceId, path }),
   getGlobalSettings: () => call("get_global_settings"),
   saveGlobalSettings: (settings) => call("save_global_settings", { settings }),
   deleteInstance: (instanceId, deleteFiles = false) =>

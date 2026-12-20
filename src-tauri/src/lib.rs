@@ -99,6 +99,9 @@ pub fn run() {
             commands::import_choose_directory,
             commands::import_scan,
             commands::import_instances,
+            commands::crash_diagnose,
+            commands::crash_apply_fix,
+            commands::crash_open_file,
         ])
         .run(tauri::generate_context!())
         .expect("error while running IdeaLauncher");

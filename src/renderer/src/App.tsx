@@ -33,6 +33,7 @@ import Discover from "./pages/Discover";
 import Downloads from "./pages/Downloads";
 import DownloadPrompt from "./components/DownloadPrompt";
 import UpdateChecker from "./components/UpdateChecker";
+import CrashDiagnosisModal from "./components/CrashDiagnosis";
 import { useDownloads } from "./hooks/useDownloads";
 import { isDownloadActive } from "../../shared/content";
 import { useEffect, useState } from "react";
@@ -364,6 +365,7 @@ const App: React.FC = () => {
         </Content>
       </Layout>
       <UpdateChecker />
+      <CrashDiagnosisModal />
     </ConfigProvider>
   );
 };

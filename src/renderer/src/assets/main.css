@@ -24,3 +24,17 @@
 .content-row-text .ant-tag { align-self: flex-start; }
 .content-row-actions { display: flex; justify-content: flex-end; gap: 6px; }
 .update-notes { max-height: 240px; overflow: auto; white-space: pre-wrap; padding: 10px; border-radius: 8px; background: rgba(0, 0, 0, 0.25); font-family: inherit; }
+
+/* Crash assistant */
+.crash-loading { display: flex; align-items: center; gap: 12px; padding: 24px 4px; color: #a5b8c3; }
+.crash-body { display: flex; flex-direction: column; gap: 12px; max-height: 62vh; overflow-y: auto; padding-right: 4px; }
+.crash-meta { word-break: break-word; color: #a5b8c3; }
+.crash-findings { display: flex; flex-direction: column; gap: 10px; }
+.crash-finding { padding: 12px 14px; border: 1px solid #304653; border-radius: 10px; background: rgba(0, 0, 0, 0.18); }
+.crash-finding header { display: flex; align-items: center; gap: 4px; margin-bottom: 6px; }
+.crash-finding header strong { color: #edf5f7; font-size: 15px; }
+.crash-finding p { margin: 0 0 8px; color: #c9d7de; line-height: 1.6; }
+.crash-mods { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+.crash-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.crash-finding details summary { cursor: pointer; color: #7f97a4; font-size: 12px; }
+.crash-finding details pre { margin: 6px 0 0; padding: 8px 10px; max-height: 160px; overflow: auto; white-space: pre-wrap; word-break: break-all; border-radius: 6px; background: rgba(0, 0, 0, 0.3); font-size: 12px; color: #b9c8cf; }

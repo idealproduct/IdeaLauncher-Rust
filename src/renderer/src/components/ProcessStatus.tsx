@@ -1,6 +1,7 @@
 import { Tag } from "antd";
 import { LoadingOutlined } from "@ant-design/icons";
 import type { InstanceProcessState } from "../../../shared/launcher";
+import { openCrashDiagnosis } from "./CrashDiagnosis";
 
 export default function ProcessStatus({
   state,
@@ -22,10 +23,26 @@ export default function ProcessStatus({
         : state?.status === "starting" || state?.status === "stopping"
           ? "gold"
           : "default";
+  // A run that ended with an error code can be diagnosed again.
+  const crashed =
+    state?.status === "failed" &&
+    state.exitCode !== undefined &&
+    !state.stopped;
   return (
     <Tag
       color={color}
-      title={state?.error}
+      title={
+        crashed ? `${state?.error ?? ""}（點擊查看崩潰分析）` : state?.error
+      }
+      className={crashed ? "cursor-pointer" : undefined}
+      onClick={
+        crashed
+          ? (event) => {
+              event.stopPropagation();
+              openCrashDiagnosis(state.instanceId);
+            }
+          : undefined
+      }
       icon={
         state?.status === "starting" || state?.status === "stopping" ? (
           <LoadingOutlined />

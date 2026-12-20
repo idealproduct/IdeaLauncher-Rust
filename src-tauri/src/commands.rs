@@ -417,3 +417,33 @@ pub async fn import_scan(launcher: ImportLauncher, path: String) -> CmdResult<Im
 pub async fn import_instances(core: State<'_, Core>, payload: ImportInstancesPayload) -> CmdResult<Vec<TaskRef>> {
     core.content.import_instances(payload).await.map_err(err)
 }
+
+// ------------------------------------------------------- crash diagnosis --
+
+#[tauri::command]
+pub async fn crash_diagnose(
+    core: State<'_, Core>,
+    instance_id: String,
+) -> CmdResult<Option<idea_core::crash::CrashDiagnosis>> {
+    core.diagnose_crash(&instance_id).await.map_err(|e| {
+        core.logs.error(format!("崩潰診斷失敗：{e:#}"), "崩潰診斷");
+        err(e)
+    })
+}
+
+#[tauri::command]
+pub async fn crash_apply_fix(
+    core: State<'_, Core>,
+    instance_id: String,
+    action: idea_core::crash::FixAction,
+) -> CmdResult<String> {
+    let result = core.apply_crash_fix(&instance_id, action).await.map_err(err)?;
+    core.logs.write(&result, "崩潰診斷", LogLevel::Info, Some(&instance_id));
+    Ok(result)
+}
+
+#[tauri::command]
+pub async fn crash_open_file(core: State<'_, Core>, instance_id: String, path: String) -> CmdResult<()> {
+    let path = core.crash_file_path(&instance_id, &path).await.map_err(err)?;
+    idea_core::util::open_path(&path).map_err(err)
+}

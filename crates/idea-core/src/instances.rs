@@ -203,6 +203,46 @@ pub fn normalize_log_output(output: &str) -> String {
         .join("\n")
 }
 
+const OUTPUT_TAIL: usize = 600;
+
+/// Level of a log4j XML event line (`<log4j:Event ... level="WARN">`).
+fn log4j_event_level(line: &str) -> Option<LogLevel> {
+    static LEVEL: Lazy<Regex> = Lazy::new(|| Regex::new(r#"<log4j:Event[^>]*level="(\w+)""#).unwrap());
+    LEVEL.captures(line).map(|c| match &c[1] {
+        "ERROR" | "FATAL" => LogLevel::Error,
+        "WARN" => LogLevel::Warn,
+        _ => LogLevel::Info,
+    })
+}
+
+/// Level of a game output line: `[time] [thread/LEVEL]` prefixes decide,
+/// stack trace lines keep the level of the message they belong to, and plain
+/// lines take the level of the current log4j XML event (or info).
+pub fn game_line_level(text: &str, previous: LogLevel, event: Option<LogLevel>) -> LogLevel {
+    static PREFIX: Lazy<Regex> =
+        Lazy::new(|| Regex::new(r"^\[[^\]]*\] \[[^\]]*/(ERROR|FATAL|WARN|INFO|DEBUG|TRACE)\]").unwrap());
+    static EXCEPTION: Lazy<Regex> =
+        Lazy::new(|| Regex::new(r"^(?:Exception in thread .*|(?:[\w$]+\.)+[\w$]*(?:Exception|Error)(?::.*)?)$").unwrap());
+    if let Some(caps) = PREFIX.captures(text) {
+        return match &caps[1] {
+            "ERROR" | "FATAL" => LogLevel::Error,
+            "WARN" => LogLevel::Warn,
+            _ => LogLevel::Info,
+        };
+    }
+    let trimmed = text.trim_start();
+    if trimmed.starts_with("at ") || trimmed.starts_with("Caused by:") || trimmed.starts_with("... ") {
+        return previous;
+    }
+    if text.contains("---- Minecraft Crash Report ----") {
+        return LogLevel::Error;
+    }
+    if EXCEPTION.is_match(trimmed) {
+        return if previous == LogLevel::Info { LogLevel::Warn } else { previous };
+    }
+    event.unwrap_or(LogLevel::Info)
+}
+
 /// Persists global launch settings.
 pub struct GlobalSettingsStore {
     path: PathBuf,
@@ -279,6 +319,8 @@ pub struct InstanceService {
     pub accounts: AccountManager,
     pub settings: Arc<GlobalSettingsStore>,
     content_locks: Arc<Mutex<HashSet<String>>>,
+    /// Last lines the game printed, per instance, for crash diagnosis.
+    output: Arc<Mutex<std::collections::HashMap<String, std::collections::VecDeque<String>>>>,
     pub(crate) groups_lock: Arc<tokio::sync::Mutex<()>>,
 }
 
@@ -299,7 +341,7 @@ impl InstanceService {
             emit(state_sink.as_ref(), names::PROCESS_STATE, &state);
         }));
         let settings = Arc::new(GlobalSettingsStore::new(paths.global_settings()));
-        Self { paths, logs, sink, processes, accounts, settings, content_locks: Arc::default(), groups_lock: Arc::default() }
+        Self { paths, logs, sink, processes, accounts, settings, content_locks: Arc::default(), output: Arc::default(), groups_lock: Arc::default() }
     }
 
     pub fn minecraft_root(&self) -> PathBuf {
@@ -657,6 +699,9 @@ impl InstanceService {
         if self.is_locked(id) {
             bail!("Content installation is in progress");
         }
+        if !self.processes.is_active(id) {
+            self.output.lock().unwrap().remove(id);
+        }
         let this = self.clone();
         let instance_id = id.to_string();
         self.processes
@@ -747,23 +792,54 @@ impl InstanceService {
         Ok(child)
     }
 
+    /// Last lines of game output kept for crash diagnosis.
+    pub fn recent_output(&self, id: &str) -> Vec<String> {
+        self.output.lock().unwrap().get(id).map(|lines| lines.iter().cloned().collect()).unwrap_or_default()
+    }
+
     fn forward_logs(&self, child: &mut tokio::process::Child, id: &str, name: &str) {
-        fn pipe<R: tokio::io::AsyncRead + Unpin + Send + 'static>(reader: R, logs: Logs, id: String, name: String) {
+        type Output = Arc<Mutex<std::collections::HashMap<String, std::collections::VecDeque<String>>>>;
+        fn pipe<R: tokio::io::AsyncRead + Unpin + Send + 'static>(
+            reader: R,
+            logs: Logs,
+            output: Output,
+            id: String,
+            name: String,
+        ) {
             tokio::spawn(async move {
                 let mut lines = tokio::io::BufReader::new(reader).lines();
+                let mut level = LogLevel::Info;
+                let mut event = None;
                 while let Ok(Some(line)) = lines.next_line().await {
-                    let output = normalize_log_output(&line);
-                    if !output.is_empty() {
-                        logs.write(output, &name, LogLevel::Info, Some(&id));
+                    if line.contains("<log4j:Event") {
+                        event = log4j_event_level(&line);
                     }
+                    let text = normalize_log_output(&line);
+                    if text.is_empty() {
+                        continue;
+                    }
+                    level = game_line_level(&text, level, event);
+                    {
+                        let mut output = output.lock().unwrap();
+                        let buffer = output.entry(id.clone()).or_default();
+                        // Output is trimmed for display; keep stack frames
+                        // indented so the crash parser recognises them.
+                        buffer.extend(text.lines().map(|l| {
+                            if l.starts_with("at ") { format!("\t{l}") } else { l.to_string() }
+                        }));
+                        while buffer.len() > OUTPUT_TAIL {
+                            buffer.pop_front();
+                        }
+                    }
+                    logs.write(text, &name, level, Some(&id));
                 }
             });
         }
         if let Some(stdout) = child.stdout.take() {
-            pipe(stdout, self.logs.clone(), id.to_string(), name.to_string());
+            pipe(stdout, self.logs.clone(), self.output.clone(), id.to_string(), name.to_string());
         }
         if let Some(stderr) = child.stderr.take() {
-            pipe(stderr, self.logs.clone(), id.to_string(), name.to_string());
+            pipe(stderr, self.logs.clone(), self.output.clone(), id.to_string(), name.to_string());
         }
     }
 
@@ -778,6 +854,19 @@ pub fn instance_dir_is(path: &Path, expected: &Path) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn classifies_game_output_levels() {
+        use super::game_line_level as level;
+        let info = LogLevel::Info;
+        assert_eq!(level("[12:00:01] [Render thread/ERROR]: boom", info, None), LogLevel::Error);
+        assert_eq!(level("[19Nov2026 17:07:44.395] [main/WARN] [mixin/]: x", info, None), LogLevel::Warn);
+        assert_eq!(level("at net.minecraft.Foo.bar(Foo.java:1)", LogLevel::Error, None), LogLevel::Error);
+        assert_eq!(level("java.lang.IllegalStateException: x", info, None), LogLevel::Warn);
+        assert_eq!(level("plain message", LogLevel::Error, None), LogLevel::Info);
+        assert_eq!(level("message of an xml event", info, Some(LogLevel::Error)), LogLevel::Error);
+        assert_eq!(super::log4j_event_level(r#"<log4j:Event logger="x" level="WARN" thread="main">"#), Some(LogLevel::Warn));
+    }
+
     use super::*;
 
     fn record() -> InstanceRecord {
