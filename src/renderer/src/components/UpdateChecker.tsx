@@ -3,6 +3,24 @@ import { Button, Modal, Progress, message } from "antd";
 import type { AppUpdateInfo } from "../window-api";
 
 const EVENT = "idealauncher:update-available";
+const AUTO_UPDATE_KEY = "idealauncher:auto-update";
+
+/** Whether the launcher looks for updates by itself at startup. Off by default. */
+export function getAutoUpdateEnabled(): boolean {
+  try {
+    return window.localStorage.getItem(AUTO_UPDATE_KEY) === "true";
+  } catch {
+    return false;
+  }
+}
+
+export function setAutoUpdateEnabled(enabled: boolean): void {
+  try {
+    window.localStorage.setItem(AUTO_UPDATE_KEY, String(enabled));
+  } catch {
+    // Storage unavailable: the switch falls back to off on the next start.
+  }
+}
 
 /** Asks GitHub Releases for a newer launcher. Manual checks report every outcome. */
 export async function checkForAppUpdate(
@@ -22,7 +40,11 @@ export async function checkForAppUpdate(
   }
 }
 
-/** Checks once at startup and shows the install dialog when an update exists. */
+/**
+ * Shows the install dialog when an update is found. With automatic updates on,
+ * it also checks once at startup; otherwise only the manual check in Settings
+ * looks for a new version.
+ */
 export default function UpdateChecker(): React.JSX.Element {
   const [update, setUpdate] = useState<AppUpdateInfo | null>(null);
   const [installing, setInstalling] = useState(false);
@@ -36,7 +58,9 @@ export default function UpdateChecker(): React.JSX.Element {
       setUpdate((event as CustomEvent<AppUpdateInfo>).detail);
     window.addEventListener(EVENT, onAvailable);
     const unsubscribe = window.api.onAppUpdateProgress(setProgress);
-    const timer = window.setTimeout(() => void checkForAppUpdate(false), 3000);
+    const timer = getAutoUpdateEnabled()
+      ? window.setTimeout(() => void checkForAppUpdate(false), 3000)
+      : undefined;
     return () => {
       window.removeEventListener(EVENT, onAvailable);
       unsubscribe();

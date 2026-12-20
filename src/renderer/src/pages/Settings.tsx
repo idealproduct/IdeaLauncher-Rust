@@ -1,5 +1,14 @@
 import { useEffect, useState } from "react";
-import { Button, Form, Spin, Alert, Tabs, Slider, message } from "antd";
+import {
+  Button,
+  Form,
+  Spin,
+  Alert,
+  Tabs,
+  Slider,
+  Switch,
+  message,
+} from "antd";
 import {
   SaveOutlined,
   FolderOpenOutlined,
@@ -13,7 +22,11 @@ import {
 } from "../appearance";
 import { loadWallpaper } from "../components/WallpaperBackdrop";
 import LaunchSettingsFields from "../components/LaunchSettingsFields";
-import { checkForAppUpdate } from "../components/UpdateChecker";
+import {
+  checkForAppUpdate,
+  getAutoUpdateEnabled,
+  setAutoUpdateEnabled,
+} from "../components/UpdateChecker";
 import { getVersion } from "@tauri-apps/api/app";
 import {
   defaultGlobalSettings,
@@ -39,6 +52,7 @@ export default function Settings(): React.JSX.Element {
   const [concurrencyBusy, setConcurrencyBusy] = useState(false);
   const [appVersion, setAppVersion] = useState("");
   const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [autoUpdate, setAutoUpdate] = useState(getAutoUpdateEnabled);
   const appearance = useAppearance();
   const [wallpaper, setWallpaper] = useState<string>();
   const [wallpaperState, setWallpaperState] = useState<
@@ -431,7 +445,20 @@ export default function Settings(): React.JSX.Element {
               <section className="launch-setting-section">
                 <h3>IdeaLauncher {appVersion && `v${appVersion}`}</h3>
                 <p className="page-description">
-                  啟動時會自動檢查 GitHub 上的新版本，更新檔會先驗證簽章才安裝。
+                  {autoUpdate
+                    ? "啟動時會自動檢查 GitHub 上的新版本，"
+                    : "自動更新已關閉，請按「檢查更新」手動更新，"}
+                  更新檔會先驗證簽章才安裝。
+                </p>
+                <p className="auto-update-toggle">
+                  <Switch
+                    checked={autoUpdate}
+                    onChange={(checked) => {
+                      setAutoUpdate(checked);
+                      setAutoUpdateEnabled(checked);
+                    }}
+                  />{" "}
+                  自動更新（啟動時自動檢查新版本）
                 </p>
                 <Button
                   loading={checkingUpdate}
