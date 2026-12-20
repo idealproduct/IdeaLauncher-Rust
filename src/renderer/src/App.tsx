@@ -116,12 +116,19 @@ const App: React.FC = () => {
   const { tasks: downloads } = useDownloads();
   const activeDownloads = downloads.filter(isDownloadActive).length;
   const appearance = useAppearance();
-  const glass = appearance.background === "transparent";
+  const clear = appearance.background === "clear";
+  const glass = appearance.background === "transparent" || clear;
 
   // On <html> so popups antd portals into <body> (modals, dropdowns) match.
   useEffect(() => {
     document.documentElement.classList.toggle("theme-glass", glass);
-  }, [glass]);
+    document.documentElement.classList.toggle("theme-clear", clear);
+  }, [glass, clear]);
+
+  // Truly transparent: only the wallpaper shows behind the window.
+  useEffect(() => {
+    void window.api.setClearMode(clear).catch(() => undefined);
+  }, [clear]);
 
   const accountOptions = accounts.map((account) => ({
     value: String(account.xboxXuid),
@@ -200,7 +207,7 @@ const App: React.FC = () => {
         token: glass ? glassTokens : baseTokens,
       }}
     >
-      {glass && (
+      {glass && !clear && (
         <WallpaperBackdrop
           dim={appearance.wallpaperDim}
           live={appearance.liveWallpaper}

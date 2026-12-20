@@ -6,7 +6,9 @@ mod updater;
 use idea_core::events::EventSink;
 use idea_core::paths::LauncherPaths;
 use idea_core::Core;
-use tauri::{AppHandle, Emitter, Manager};
+use idea_core::icon_cutout::IconCutout;
+use std::sync::Arc;
+use tauri::{AppHandle, Emitter, Manager, WindowEvent};
 
 /// WebView2 arguments; must match `additionalBrowserArgs` in tauri.conf.json, because every webview of the app shares one WebView2 environment. Keeps wry's defaults and asks for the high-performance (discrete) GPU, so the glass effects and live wallpaper do not stutter on a laptop's iGPU.
 pub(crate) const BROWSER_ARGS: &str =
@@ -29,13 +31,55 @@ impl EventSink for TauriSink {
     }
 }
 
+/// The window as an integer HWND for [`IconCutout`]; 0 off Windows.
+pub(crate) fn window_handle(window: &tauri::Window) -> isize {
+    #[cfg(windows)]
+    {
+        window.hwnd().map(|hwnd| hwnd.0 as isize).unwrap_or(0)
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = window;
+        0
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Truly transparent background: desktop icons hidden behind the window.
+    // Created first so a stale cut-out from a crash is removed at once.
+    let cutout = Arc::new(IconCutout::new(LauncherPaths::default_paths().data().join("icon-cutout.active")));
+    let default_hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(move |info| {
+        idea_core::icon_cutout::force_clear();
+        default_hook(info);
+    }));
+    let exit_cutout = cutout.clone();
+
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(updater::PendingUpdate::default())
+        .manage(cutout)
+        .on_window_event(|window, event| {
+            if window.label() != "main" {
+                return;
+            }
+            let cutout = window.state::<Arc<IconCutout>>();
+            match event {
+                WindowEvent::Moved(_)
+                | WindowEvent::Resized(_)
+                | WindowEvent::ScaleFactorChanged { .. }
+                | WindowEvent::Focused(_) => {
+                    if cutout.enabled() {
+                        cutout.sync_window(window_handle(window));
+                    }
+                }
+                WindowEvent::CloseRequested { .. } | WindowEvent::Destroyed => cutout.clear(),
+                _ => {}
+            }
+        })
         .setup(|app| {
             let paths = LauncherPaths::default_paths();
             let presence = presence::Presence::start(paths.clone());
@@ -61,6 +105,7 @@ pub fn run() {
             commands::get_gpus,
             commands::appearance_wallpaper,
             commands::appearance_live_wallpaper_frame,
+            commands::appearance_set_clear_mode,
             commands::get_instances,
             commands::open_instance_directory,
             commands::open_content_directory,
@@ -111,6 +156,11 @@ pub fn run() {
             commands::crash_apply_fix,
             commands::crash_open_file,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running IdeaLauncher");
+        .build(tauri::generate_context!())
+        .expect("error while running IdeaLauncher")
+        .run(move |_, event| {
+            if let tauri::RunEvent::Exit = event {
+                exit_cutout.clear();
+            }
+        });
 }

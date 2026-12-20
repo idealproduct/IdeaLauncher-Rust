@@ -139,6 +139,8 @@ declare global {
       ): Promise<{ key: string; dataUrl?: string | null } | null>;
       /** Live wallpaper frame behind the window: 16-byte header + JPEG, or empty. */
       getLiveWallpaperFrame(maxWidth: number): Promise<ArrayBuffer>;
+      /** Truly transparent mode: show only the wallpaper (no icons, no other windows) behind the launcher. */
+      setClearMode(enabled: boolean): Promise<void>;
       getInstances(): Promise<InstanceSummary[]>;
       getInstanceGroups(): Promise<InstanceGroup[]>;
       createInstanceGroup(name: string): Promise<InstanceGroup[]>;

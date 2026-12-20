@@ -19,7 +19,7 @@ use idea_core::server::{ServerBinding, ServerStatus};
 use idea_core::Core;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use tauri::{AppHandle, State};
+use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
 
@@ -149,6 +149,22 @@ pub async fn appearance_live_wallpaper_frame(
         .map_err(|e| e.to_string())?
         .map_err(err)?;
     Ok(tauri::ipc::Response::new(frame.map(|frame| frame.into_bytes()).unwrap_or_default()))
+}
+
+/// Truly transparent background: show only the wallpaper behind this window
+/// (desktop icons cut out, a wallpaper backdrop right below it; kept in step
+/// as it moves, removed when minimised, closed or disabled).
+#[tauri::command]
+pub fn appearance_set_clear_mode(window: tauri::Window, enabled: bool) -> CmdResult<()> {
+    let target = window.clone();
+    // The backdrop window belongs to the event loop thread.
+    window
+        .run_on_main_thread(move || {
+            let cutout = target.state::<std::sync::Arc<idea_core::icon_cutout::IconCutout>>();
+            cutout.set_enabled(enabled);
+            cutout.sync_window(crate::window_handle(&target));
+        })
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]

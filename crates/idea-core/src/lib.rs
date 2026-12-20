@@ -13,6 +13,7 @@ pub mod events;
 pub mod gpu;
 pub mod groups;
 pub mod http;
+pub mod icon_cutout;
 pub mod images;
 pub mod import;
 pub mod installer;
@@ -29,6 +30,7 @@ pub mod server;
 pub mod util;
 pub mod version;
 pub mod wallpaper;
+pub mod wallpaper_backdrop;
 
 pub use anyhow::{anyhow, bail, Context, Error, Result};
 

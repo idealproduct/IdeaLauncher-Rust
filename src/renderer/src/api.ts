@@ -47,6 +47,8 @@ const api: Window["api"] = {
     call("appearance_wallpaper", { knownKey: knownKey ?? null }),
   getLiveWallpaperFrame: (maxWidth) =>
     call("appearance_live_wallpaper_frame", { maxWidth }),
+  setClearMode: (enabled) =>
+    call("appearance_set_clear_mode", { enabled }),
   getInstances: () => call("get_instances"),
   getInstanceGroups: () => call("groups_list"),
   createInstanceGroup: (name) => call("groups_create", { name }),

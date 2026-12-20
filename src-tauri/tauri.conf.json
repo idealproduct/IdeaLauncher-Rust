@@ -18,7 +18,8 @@
         "height": 760,
         "minWidth": 640,
         "minHeight": 480,
-        "backgroundColor": "#101d26",
+        "backgroundColor": "#00000000",
+        "transparent": true,
         "visible": true,
         "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --force_high_performance_gpu"
       }

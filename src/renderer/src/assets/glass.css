@@ -228,6 +228,25 @@
   .theme-glass { --glass-surface-bg: rgba(20, 34, 44, 0.86); --glass-chrome-bg: rgba(14, 24, 32, 0.92); }
 }
 
+/* ---- 真透明 (html.theme-clear, on top of theme-glass) ------------------
+ * The window itself is see-through, so the real desktop and live wallpaper
+ * show behind it. backdrop-filter cannot see past the window, so surfaces
+ * get denser tints to keep text readable. */
+html.theme-clear,
+html.theme-clear body,
+html.theme-clear #root,
+html.theme-clear .launcher-shell,
+html.theme-clear .launcher-shell.ant-layout,
+html.theme-clear .launcher-content {
+  background: transparent;
+}
+html.theme-clear {
+  --glass-chrome-bg: linear-gradient(180deg, rgba(12, 20, 28, 0.62), rgba(12, 20, 28, 0.58));
+  --glass-surface-bg: linear-gradient(145deg, rgba(26, 38, 50, 0.6), rgba(18, 28, 38, 0.55) 55%, rgba(20, 30, 40, 0.57));
+  --glass-surface-hover-bg: linear-gradient(145deg, rgba(34, 48, 62, 0.66), rgba(24, 36, 48, 0.6) 55%, rgba(26, 38, 50, 0.62));
+  --glass-inset-bg: rgba(0, 0, 0, 0.32);
+}
+
 /* ---- Settings → 背景設定 picker (both themes) ------------------------ */
 .background-options {
   display: grid;
@@ -273,6 +292,14 @@
 .background-preview-card.is-small { top: 60%; width: 32%; height: 24%; }
 .background-preview-default .background-preview-sidebar { background: #101d26; }
 .background-preview-default .background-preview-card { background: #152731e6; border: 1px solid #304651; }
+.background-preview-clear {
+  background-image:
+    radial-gradient(ellipse at 20% 75%, rgba(255, 170, 90, 0.55), transparent 55%),
+    radial-gradient(ellipse at 80% 20%, rgba(120, 90, 230, 0.55), transparent 55%),
+    linear-gradient(135deg, #1b3a4a, #23203f);
+}
+.background-preview-clear .background-preview-sidebar,
+.background-preview-clear .background-preview-card,
 .background-preview-transparent .background-preview-sidebar,
 .background-preview-transparent .background-preview-card {
   background: linear-gradient(145deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0.08));
@@ -280,7 +307,8 @@
   border: 1px solid rgba(255, 255, 255, 0.35);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4);
 }
-.background-preview-transparent .background-preview-sidebar { border-width: 0 1px 0 0; }
+.background-preview-transparent .background-preview-sidebar,
+.background-preview-clear .background-preview-sidebar { border-width: 0 1px 0 0; }
 .background-option-text { display: flex; flex-direction: column; gap: 4px; padding: 0 4px 4px; }
 .background-option-text strong { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; }
 .background-option-text strong .anticon { color: #73ead6; }

@@ -111,6 +111,12 @@ export default function Settings(): React.JSX.Element {
         "透出目前的桌面桌布（不顯示桌面圖示），介面元件改用霧面玻璃，呈現層次感。",
       preview: wallpaper,
     },
+    {
+      value: "clear",
+      title: "真透明",
+      description:
+        "視窗直接透出桌布與動態桌布（Lively、Wallpaper Engine），流暢不耗 CPU；不會顯示桌面圖示或後方的其他視窗。玻璃元件無法模糊背景。",
+    },
   ];
 
   useEffect(() => {
@@ -271,6 +277,14 @@ export default function Settings(): React.JSX.Element {
                     );
                   })}
                 </div>
+                {appearance.background === "clear" && (
+                  <Alert
+                    style={{ marginTop: 24 }}
+                    type="info"
+                    showIcon
+                    title="若最大化後動態桌布停止，請在 Lively / Wallpaper Engine 的應用程式規則中把 IdeaLauncher 設為繼續播放。"
+                  />
+                )}
                 {appearance.background === "transparent" && (
                   <Form layout="vertical" style={{ marginTop: 24 }}>
                     <Form.Item
@@ -330,7 +344,9 @@ export default function Settings(): React.JSX.Element {
                     )}
                   </Form>
                 )}
-                {wallpaperState === "missing" && !liveActive && (
+                {appearance.background !== "clear" &&
+                  wallpaperState === "missing" &&
+                  !liveActive && (
                   <Alert
                     type="info"
                     showIcon
@@ -338,7 +354,8 @@ export default function Settings(): React.JSX.Element {
                     description="桌面目前可能使用純色背景。透明主題會改用預設的漸層背景，設定桌布圖片後切回啟動器即會更新。"
                   />
                 )}
-                {wallpaperState === "error" && (
+                {appearance.background !== "clear" &&
+                  wallpaperState === "error" && (
                   <Alert
                     type="warning"
                     showIcon

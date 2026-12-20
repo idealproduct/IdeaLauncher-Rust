@@ -2,7 +2,8 @@
 // only affect this launcher window, not game launches.
 import { useSyncExternalStore } from "react";
 
-export type BackgroundMode = "default" | "transparent";
+/** transparent: painted copy of the wallpaper; clear: the window itself is see-through. */
+export type BackgroundMode = "default" | "transparent" | "clear";
 
 export interface AppearanceSettings {
   background: BackgroundMode;
@@ -41,7 +42,10 @@ function load(): AppearanceSettings {
     const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null") as Partial<AppearanceSettings> | null;
     if (!raw || typeof raw !== "object") return defaultAppearance;
     return {
-      background: raw.background === "transparent" ? "transparent" : "default",
+      background:
+        raw.background === "transparent" || raw.background === "clear"
+          ? raw.background
+          : "default",
       wallpaperDim: clampDim(raw.wallpaperDim),
       liveWallpaper: raw.liveWallpaper !== false,
       liveFps: normalizeFps(raw.liveFps),
