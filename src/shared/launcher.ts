@@ -36,12 +36,45 @@ export interface InstanceSummary extends LaunchSettings {
   offlineUsername?: string;
   inheritedSettings: SettingKey[];
   group?: string;
+  server?: ServerBinding;
 }
 
 export type UpdateInstancePayload = Omit<
   InstanceSummary,
-  "minecraftVersion" | "loader" | "javaMajorVersion" | "group"
+  "minecraftVersion" | "loader" | "javaMajorVersion" | "group" | "server"
 >;
+
+/** Server shortcut: the multiplayer server an instance is bound to. */
+export interface ServerBinding {
+  /** `host`, `host:port` or `[ipv6]:port`. */
+  address: string;
+  /** Join the server as soon as the game starts. */
+  autoJoin: boolean;
+}
+
+export interface MotdSpan {
+  text: string;
+  /** `#rrggbb` */
+  color?: string;
+  bold?: boolean;
+  italic?: boolean;
+  underlined?: boolean;
+  strikethrough?: boolean;
+  obfuscated?: boolean;
+}
+
+export interface ServerStatus {
+  address: string;
+  versionName: string;
+  protocol: number;
+  playersOnline: number;
+  playersMax: number;
+  playerSample: string[];
+  motd: MotdSpan[];
+  motdText: string;
+  favicon?: string;
+  latencyMs: number;
+}
 
 export interface InstanceGroup {
   name: string;

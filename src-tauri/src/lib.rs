@@ -60,6 +60,8 @@ pub fn run() {
             commands::open_content_directory,
             commands::verify_instance,
             commands::update_instance,
+            commands::instance_set_server,
+            commands::server_ping,
             commands::launch_instance,
             commands::stop_instance,
             commands::get_process_states,

@@ -71,6 +71,9 @@ pub struct InstanceRecord {
     /// Name of the instance group shown in the UI; `None` is ungrouped.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub group: Option<String>,
+    /// Server shortcut: the multiplayer server this instance is bound to.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub server: Option<crate::server::ServerBinding>,
     /// Unknown fields are preserved on rewrite.
     #[serde(flatten)]
     pub extra: Map<String, Value>,
@@ -111,6 +114,8 @@ pub struct InstanceSummary {
     pub inherited_settings: Vec<SettingKey>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub group: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub server: Option<crate::server::ServerBinding>,
 }
 
 impl InstanceSummary {
@@ -131,6 +136,7 @@ impl InstanceSummary {
             offline_username: record.offline_username.clone(),
             inherited_settings: record.inherited_settings.clone(),
             group: record.group.clone(),
+            server: record.server.clone(),
         }
     }
 }
@@ -433,6 +439,22 @@ impl InstanceService {
         Ok(InstanceSummary::from_record(&record, None))
     }
 
+    /// Binds the instance to a server, or unbinds it with `None`.
+    pub async fn set_server(
+        &self,
+        id: &str,
+        server: Option<crate::server::ServerBinding>,
+    ) -> Result<InstanceSummary> {
+        let server = server.map(|s| s.normalized()).transpose()?;
+        // No content lock: the binding only matters at the next launch, so it
+        // can change while the game runs.
+        let mut record = self.read_instance(id).await?;
+        record.server = server;
+        crate::util::write_atomic(&self.instance_path(id)?.join("instance.json"), &serde_json::to_vec_pretty(&record)?)
+            .await?;
+        Ok(InstanceSummary::from_record(&record, None))
+    }
+
     pub async fn delete(&self, id: &str, delete_files: bool) -> Result<()> {
         self.with_content_lock(id, |instance| async move {
             if delete_files {
@@ -559,6 +581,7 @@ impl InstanceService {
             offline_username: None,
             inherited_settings: SETTING_KEYS.to_vec(),
             group: None,
+            server: None,
             extra: Map::new(),
         };
         self.instance_log(&id, &name, format!("開始安裝 Instance：{name} ({})", mc.id));
@@ -762,6 +785,11 @@ impl InstanceService {
                 GameProfile { id: launch::offline_uuid(&name), name }
             }
         };
+        let mut extra_game_args = vec![];
+        if let Some(server) = instance.server.as_ref().filter(|s| s.auto_join) {
+            extra_game_args = crate::server::join_arguments(server, version.quick_play_multiplayer).await?;
+            self.instance_log(id, &instance.name, format!("加入伺服器：{}", server.address));
+        }
         let options = LaunchOptions {
             game_path: game_path.clone(),
             java_path: java.clone(),
@@ -774,6 +802,7 @@ impl InstanceService {
             min_memory: settings.min_memory,
             max_memory: settings.max_memory,
             extra_jvm_args: settings.jvm_args.clone(),
+            extra_game_args,
         };
         let args = launch::build_arguments(&version, &options, &natives, &game_assets);
         tokio::fs::create_dir_all(&game_path).await?;

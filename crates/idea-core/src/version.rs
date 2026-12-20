@@ -326,6 +326,8 @@ pub struct ResolvedVersion {
     pub java_major_version: Option<u32>,
     pub version_type: String,
     pub logging_argument: Option<(String, Artifact)>,
+    /// The game understands `--quickPlayMultiplayer` (1.20+).
+    pub quick_play_multiplayer: bool,
 }
 
 impl ResolvedVersion {
@@ -430,6 +432,11 @@ pub fn resolve_chain(root: &Path, chain: &[Value], platform: Platform) -> Result
             }
         }
     }
+    let quick_play_multiplayer = chain.iter().any(|json| {
+        json.pointer("/arguments/game")
+            .and_then(Value::as_array)
+            .is_some_and(|args| args.iter().any(|a| a.to_string().contains("\"--quickPlayMultiplayer\"")))
+    });
     let legacy = chain
         .iter()
         .find_map(|v| v.get("minecraftArguments").and_then(Value::as_str).map(String::from));
@@ -490,6 +497,7 @@ pub fn resolve_chain(root: &Path, chain: &[Value], platform: Platform) -> Result
         java_major_version,
         version_type,
         logging_argument,
+        quick_play_multiplayer,
     })
 }
 

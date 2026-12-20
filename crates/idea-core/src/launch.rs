@@ -26,6 +26,8 @@ pub struct LaunchOptions {
     pub min_memory: i64,
     pub max_memory: i64,
     pub extra_jvm_args: Vec<String>,
+    /// Appended after the version's game arguments (e.g. joining a server).
+    pub extra_game_args: Vec<String>,
 }
 
 /// Offline UUID compatible with vanilla servers: md5("OfflinePlayer:<name>") v3.
@@ -164,6 +166,7 @@ pub fn build_arguments(
     for game in &version.game_arguments {
         args.push(replace(game));
     }
+    args.extend(options.extra_game_args.iter().cloned());
     args
 }
 
@@ -205,6 +208,7 @@ mod tests {
             min_memory: 1024,
             max_memory: 4096,
             extra_jvm_args: vec!["-Dx=y".into()],
+            extra_game_args: vec![],
         };
         let args = build_arguments(&version, &options, Path::new("/n"), Path::new("/mc/assets"));
         assert_eq!(args[0], "-Xms1024M");
@@ -215,5 +219,39 @@ mod tests {
         assert_eq!(&args[main + 1..], &["--username", "Steve", "--uuid", "b50ad385829d3141a2167e7d7539ba7f", "--assetIndex", "5"]);
         let cp = &args[args.iter().position(|a| a == "-cp").unwrap() + 1];
         assert!(cp.contains("b-1.jar") && cp.contains("1.20.1.jar"));
+    }
+
+    #[test]
+    fn detects_quick_play_and_appends_join_args() {
+        let modern = json!({
+            "id": "1.21.1", "mainClass": "M", "libraries": [],
+            "arguments": {"game": ["--username", "${auth_player_name}",
+                {"rules": [{"action": "allow", "features": {"is_quick_play_multiplayer": true}}],
+                 "value": ["--quickPlayMultiplayer", "${quickPlayMultiplayer}"]}]}
+        });
+        let legacy = json!({"id": "1.12.2", "mainClass": "M", "libraries": [], "minecraftArguments": "--username ${auth_player_name}"});
+        let platform = Platform { name: "windows", arch: "x64" };
+        let modern = resolve_chain(Path::new("/mc"), &[modern], platform).unwrap();
+        let legacy = resolve_chain(Path::new("/mc"), &[legacy], platform).unwrap();
+        assert!(modern.quick_play_multiplayer);
+        assert!(!legacy.quick_play_multiplayer);
+        // The feature-gated argument itself is never emitted.
+        assert_eq!(modern.game_arguments, vec!["--username", "${auth_player_name}"]);
+        let options = LaunchOptions {
+            game_path: "/g".into(),
+            java_path: "java".into(),
+            profile: GameProfile { id: "0".into(), name: "Steve".into() },
+            access_token: "0".into(),
+            user_type: "legacy".into(),
+            xuid: None,
+            launcher_name: "IdeaLauncher".into(),
+            launcher_version: "1".into(),
+            min_memory: 512,
+            max_memory: 1024,
+            extra_jvm_args: vec![],
+            extra_game_args: vec!["--quickPlayMultiplayer".into(), "play.example.com".into()],
+        };
+        let args = build_arguments(&modern, &options, Path::new("/n"), Path::new("/a"));
+        assert_eq!(&args[args.len() - 4..], &["--username", "Steve", "--quickPlayMultiplayer", "play.example.com"]);
     }
 }

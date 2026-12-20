@@ -24,6 +24,7 @@ pub mod launcher;
 pub mod logs;
 pub mod paths;
 pub mod process;
+pub mod server;
 pub mod util;
 pub mod version;
 

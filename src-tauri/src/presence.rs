@@ -30,6 +30,14 @@ fn app_id() -> Option<String> {
     Some(id.trim().to_string()).filter(|id| !id.is_empty())
 }
 
+/// Discord rejects activity strings over 128 characters.
+fn clip(text: &str) -> String {
+    if text.chars().count() <= 128 {
+        return text.to_string();
+    }
+    text.chars().take(127).chain(std::iter::once('…')).collect()
+}
+
 fn now_ms() -> i64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0)
 }
@@ -38,6 +46,8 @@ fn now_ms() -> i64 {
 struct Playing {
     name: String,
     detail: String,
+    /// Server joined on launch (server shortcut), if any.
+    server: Option<String>,
     started_ms: i64,
 }
 
@@ -114,8 +124,8 @@ impl Worker {
         match state.status {
             ProcessStatus::Starting | ProcessStatus::Running => {
                 if !self.playing.contains_key(&state.instance_id) {
-                    let (name, detail) = self.describe(&state.instance_id);
-                    self.playing.insert(state.instance_id, Playing { name, detail, started_ms: now_ms() });
+                    let (name, detail, server) = self.describe(&state.instance_id);
+                    self.playing.insert(state.instance_id, Playing { name, detail, server, started_ms: now_ms() });
                     self.dirty = true;
                 }
             }
@@ -128,8 +138,9 @@ impl Worker {
         }
     }
 
-    /// Instance name and "Fabric 1.20.1"-style detail, read from instance.json.
-    fn describe(&self, id: &str) -> (String, String) {
+    /// Instance name, "Fabric 1.20.1"-style detail and the auto-joined server,
+    /// read from instance.json.
+    fn describe(&self, id: &str) -> (String, String, Option<String>) {
         let record = std::fs::read_to_string(self.paths.instances().join(id).join("instance.json"))
             .ok()
             .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok());
@@ -145,7 +156,15 @@ impl Worker {
         };
         let version = Some(field("minecraftVersion")).filter(|v| !v.is_empty()).unwrap_or_else(|| field("version"));
         let detail = [loader, version.as_str()].iter().filter(|s| !s.is_empty()).copied().collect::<Vec<_>>().join(" ");
-        (name, detail)
+        let server = record
+            .as_ref()
+            .and_then(|r| r.get("server"))
+            .filter(|s| s.get("autoJoin").and_then(|v| v.as_bool()).unwrap_or(true))
+            .and_then(|s| s.get("address"))
+            .and_then(|a| a.as_str())
+            .map(|a| a.trim().to_string())
+            .filter(|a| !a.is_empty());
+        (name, detail, server)
     }
 
     fn push(&mut self) {
@@ -157,13 +176,17 @@ impl Worker {
         }
         let current = self.playing.values().max_by_key(|p| p.started_ms).cloned();
         let (details, state, started) = match &current {
-            Some(p) => (
-                format!("正在遊玩 {}", p.name),
-                if p.detail.is_empty() { "Minecraft".to_string() } else { format!("Minecraft {}", p.detail) },
-                p.started_ms,
-            ),
+            Some(p) => {
+                let game = if p.detail.is_empty() { "Minecraft".to_string() } else { format!("Minecraft {}", p.detail) };
+                let state = match &p.server {
+                    Some(server) => format!("在伺服器 {server} · {game}"),
+                    None => game,
+                };
+                (format!("正在遊玩 {}", p.name), clip(&state), p.started_ms)
+            }
             None => ("正在使用 IdeaLauncher".to_string(), "在啟動器中瀏覽".to_string(), self.launcher_started_ms),
         };
+        let details = clip(&details);
         let activity = Activity::new()
             .details(&details)
             .state(&state)

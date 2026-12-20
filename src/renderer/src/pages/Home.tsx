@@ -1,5 +1,6 @@
 import { ArrowRightOutlined, FolderOutlined, SettingOutlined } from '@ant-design/icons';
 import { Link } from 'react-router-dom';
+import HomeServers from '../components/HomeServers';
 
 export default function Home(): React.JSX.Element {
   return (
@@ -14,6 +15,7 @@ export default function Home(): React.JSX.Element {
         </div>
         <div className="hero-art" aria-hidden="true"><div className="voxel voxel-back" /><div className="voxel voxel-front" /><span className="art-caption">BUILD. EXPLORE. CREATE.</span></div>
       </section>
+      <HomeServers />
       <div className="home-section-heading"><h2>你的啟動空間</h2><span>讓冒險井然有序</span></div>
       <div className="home-shortcuts">
         <Link to="/instances" className="shortcut-card"><FolderOutlined /><div><h3>遊戲實例</h3><p>建立、設定與啟動你的 Minecraft 實例</p></div><ArrowRightOutlined /></Link>

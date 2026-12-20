@@ -15,6 +15,7 @@ use idea_core::content::types::*;
 use idea_core::instances::{InstanceSummary, UpdateInstancePayload};
 use idea_core::launcher::{GlobalSettings, GpuAdapterSummary, InstanceProcessState, Loader};
 use idea_core::logs::{LauncherLog, LogLevel};
+use idea_core::server::{ServerBinding, ServerStatus};
 use idea_core::Core;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -140,6 +141,20 @@ pub async fn verify_instance(core: State<'_, Core>, instance_id: String) -> CmdR
 #[tauri::command]
 pub async fn update_instance(core: State<'_, Core>, payload: UpdateInstancePayload) -> CmdResult<InstanceSummary> {
     core.instances.update(payload).await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn instance_set_server(
+    core: State<'_, Core>,
+    instance_id: String,
+    server: Option<ServerBinding>,
+) -> CmdResult<InstanceSummary> {
+    core.instances.set_server(&instance_id, server).await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn server_ping(address: String) -> CmdResult<ServerStatus> {
+    idea_core::server::ping(&address).await.map_err(err)
 }
 
 #[tauri::command]

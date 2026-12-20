@@ -71,6 +71,9 @@ const api: Window["api"] = {
   installAppUpdate: () => call("app_install_update"),
   onAppUpdateProgress: (cb) => subscribe("updater:progress", cb),
   updateInstance: (payload) => call("update_instance", { payload }),
+  setInstanceServer: (instanceId, server) =>
+    call("instance_set_server", { instanceId, server: server ?? null }),
+  pingServer: (address) => call("server_ping", { address }),
   launchInstance: (instanceId) => call("launch_instance", { instanceId }),
   stopInstance: (instanceId) => call("stop_instance", { instanceId }),
   getProcessStates: () => call("get_process_states"),

@@ -30,6 +30,7 @@ import {
 } from "antd";
 import ContentManager from "../components/ContentManager";
 import ImportInstancesModal from "../components/ImportInstancesModal";
+import ServerShortcut from "../components/ServerShortcut";
 import type { MinecraftVersion } from "../window-api";
 import LaunchSettingsFields from "../components/LaunchSettingsFields";
 import ProcessStatus from "../components/ProcessStatus";
@@ -1011,6 +1012,26 @@ export default function Instances(): React.JSX.Element {
                       </Button>
                     </div>
                   </>
+                ),
+              },
+              {
+                key: "server",
+                label: "伺服器",
+                children: (
+                  <ServerShortcut
+                    instance={selectedInstance}
+                    onChange={(updated) => {
+                      const server = updated.server;
+                      setSelectedInstance((current) =>
+                        current ? { ...current, server } : current,
+                      );
+                      setInstances((current) =>
+                        current.map((item) =>
+                          item.id === updated.id ? { ...item, server } : item,
+                        ),
+                      );
+                    }}
+                  />
                 ),
               },
               {

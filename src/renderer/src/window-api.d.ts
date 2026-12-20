@@ -21,6 +21,8 @@ import type {
   InstanceGroup,
   InstanceSummary,
   InstanceProcessState,
+  ServerBinding,
+  ServerStatus,
   UpdateInstancePayload,
 } from "../../shared/launcher";
 
@@ -173,6 +175,11 @@ declare global {
         callback: (progress: { downloaded: number; total?: number }) => void,
       ): () => void;
       updateInstance(payload: UpdateInstancePayload): Promise<InstanceSummary>;
+      setInstanceServer(
+        instanceId: string,
+        server?: ServerBinding,
+      ): Promise<InstanceSummary>;
+      pingServer(address: string): Promise<ServerStatus>;
       launchInstance(instanceId: string): Promise<{ success: true }>;
       stopInstance(instanceId: string): Promise<{ success: true }>;
       getProcessStates(): Promise<InstanceProcessState[]>;
