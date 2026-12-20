@@ -79,8 +79,8 @@ mod imp {
     use windows_sys::Win32::Foundation::{BOOL, HWND, LPARAM, RECT};
     use windows_sys::Win32::Graphics::Gdi::{
         CreateCompatibleBitmap, CreateCompatibleDC, CreateDIBSection, DeleteDC, DeleteObject, GdiFlush, GetDC,
-        ReleaseDC, SelectObject, SetBrushOrgEx, SetStretchBltMode, StretchBlt, BITMAPINFO, BITMAPINFOHEADER, BI_RGB,
-        DIB_RGB_COLORS, HALFTONE, HDC, HGDIOBJ, SRCCOPY,
+        ReleaseDC, SelectObject, SetStretchBltMode, StretchBlt, BITMAPINFO, BITMAPINFOHEADER, BI_RGB, COLORONCOLOR,
+        DIB_RGB_COLORS, HDC, HGDIOBJ, SRCCOPY,
     };
     use windows_sys::Win32::Storage::Xps::PrintWindow;
     use windows_sys::Win32::UI::WindowsAndMessaging::{
@@ -236,8 +236,8 @@ mod imp {
             }
             gdi.objects.push(dib);
             SelectObject(out_dc, dib);
-            SetStretchBltMode(out_dc, HALFTONE as _);
-            SetBrushOrgEx(out_dc, 0, 0, null_mut());
+            // COLORONCOLOR is far cheaper than HALFTONE and fine for a backdrop.
+            SetStretchBltMode(out_dc, COLORONCOLOR as _);
             StretchBlt(
                 out_dc,
                 0,
