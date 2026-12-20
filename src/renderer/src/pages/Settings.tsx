@@ -1,6 +1,17 @@
 import { useEffect, useState } from "react";
 import { Button, Form, Spin, Alert, Tabs, Slider, message } from "antd";
-import { SaveOutlined, FolderOpenOutlined } from "@ant-design/icons";
+import {
+  SaveOutlined,
+  FolderOpenOutlined,
+  CheckCircleFilled,
+} from "@ant-design/icons";
+import october from "../assets/october.png";
+import {
+  setAppearance,
+  useAppearance,
+  type BackgroundMode,
+} from "../appearance";
+import { loadWallpaper } from "../components/WallpaperBackdrop";
 import LaunchSettingsFields from "../components/LaunchSettingsFields";
 import { checkForAppUpdate } from "../components/UpdateChecker";
 import { getVersion } from "@tauri-apps/api/app";
@@ -28,6 +39,55 @@ export default function Settings(): React.JSX.Element {
   const [concurrencyBusy, setConcurrencyBusy] = useState(false);
   const [appVersion, setAppVersion] = useState("");
   const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const appearance = useAppearance();
+  const [wallpaper, setWallpaper] = useState<string>();
+  const [wallpaperState, setWallpaperState] = useState<
+    "idle" | "loading" | "ready" | "missing" | "error"
+  >("idle");
+  const [wallpaperError, setWallpaperError] = useState("");
+
+  useEffect(() => {
+    if (tab !== "appearance") return;
+    let active = true;
+    setWallpaperState("loading");
+    void loadWallpaper()
+      .then((url) => {
+        if (!active) return;
+        setWallpaper(url);
+        setWallpaperState(url ? "ready" : "missing");
+      })
+      .catch((reason: unknown) => {
+        if (!active) return;
+        setWallpaperError(
+          reason instanceof Error ? reason.message : String(reason),
+        );
+        setWallpaperState("error");
+      });
+    return () => {
+      active = false;
+    };
+  }, [tab]);
+
+  const backgroundOptions: {
+    value: BackgroundMode;
+    title: string;
+    description: string;
+    preview?: string;
+  }[] = [
+    {
+      value: "default",
+      title: "預設",
+      description: "IdeaLauncher 原本的深色主題與背景圖。",
+      preview: october,
+    },
+    {
+      value: "transparent",
+      title: "透明",
+      description:
+        "透出目前的桌面桌布（不顯示桌面圖示），介面元件改用霧面玻璃，呈現層次感。",
+      preview: wallpaper,
+    },
+  ];
 
   useEffect(() => {
     void getVersion()
@@ -137,6 +197,94 @@ export default function Settings(): React.JSX.Element {
         activeKey={tab}
         onChange={setTab}
         items={[
+          {
+            key: "appearance",
+            label: "背景設定",
+            children: (
+              <section className="launch-setting-section">
+                <h3>背景主題</h3>
+                <p className="page-description">
+                  選擇啟動器的背景樣式，變更會立即套用。
+                </p>
+                <div
+                  className="background-options"
+                  role="radiogroup"
+                  aria-label="背景主題"
+                >
+                  {backgroundOptions.map((option) => {
+                    const selected = appearance.background === option.value;
+                    return (
+                      <button
+                        key={option.value}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        className={`background-option${selected ? " is-selected" : ""}`}
+                        onClick={() =>
+                          setAppearance({ background: option.value })
+                        }
+                      >
+                        <span
+                          className={`background-preview background-preview-${option.value}`}
+                          style={
+                            option.preview
+                              ? { backgroundImage: `url("${option.preview}")` }
+                              : undefined
+                          }
+                        >
+                          <span className="background-preview-sidebar" />
+                          <span className="background-preview-card" />
+                          <span className="background-preview-card is-small" />
+                        </span>
+                        <span className="background-option-text">
+                          <strong>
+                            {option.title}
+                            {selected && <CheckCircleFilled />}
+                          </strong>
+                          <span>{option.description}</span>
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {appearance.background === "transparent" && (
+                  <Form layout="vertical" style={{ marginTop: 24 }}>
+                    <Form.Item
+                      label={`桌布暗度：${appearance.wallpaperDim}%`}
+                      extra="調暗桌布以提高文字可讀性。"
+                    >
+                      <Slider
+                        min={0}
+                        max={80}
+                        step={5}
+                        marks={{ 0: "0%", 40: "40%", 80: "80%" }}
+                        value={appearance.wallpaperDim}
+                        onChange={(value) =>
+                          setAppearance({ wallpaperDim: value })
+                        }
+                      />
+                    </Form.Item>
+                  </Form>
+                )}
+                {wallpaperState === "missing" && (
+                  <Alert
+                    type="info"
+                    showIcon
+                    title="找不到桌布圖片"
+                    description="桌面目前可能使用純色背景。透明主題會改用預設的漸層背景，設定桌布圖片後切回啟動器即會更新。"
+                  />
+                )}
+                {wallpaperState === "error" && (
+                  <Alert
+                    type="warning"
+                    showIcon
+                    title="無法讀取桌布"
+                    description={wallpaperError}
+                  />
+                )}
+              </section>
+            ),
+          },
           {
             key: "downloads",
             label: "下載設定",

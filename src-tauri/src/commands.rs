@@ -115,6 +115,18 @@ pub async fn get_gpus() -> Vec<GpuAdapterSummary> {
     idea_core::gpu::gpu_adapters().await
 }
 
+// ----------------------------------------------------------- appearance --
+
+/// Current desktop wallpaper for the transparent background. Pass the last
+/// `key` received to skip re-sending an unchanged image.
+#[tauri::command]
+pub async fn appearance_wallpaper(known_key: Option<String>) -> CmdResult<Option<idea_core::wallpaper::Wallpaper>> {
+    tokio::task::spawn_blocking(move || idea_core::wallpaper::current(known_key.as_deref()))
+        .await
+        .map_err(|e| e.to_string())?
+        .map_err(err)
+}
+
 #[tauri::command]
 pub async fn get_instances(core: State<'_, Core>) -> CmdResult<Vec<InstanceSummary>> {
     Ok(core.instances.list().await)

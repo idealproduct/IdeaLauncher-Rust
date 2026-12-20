@@ -1,0 +1,280 @@
+/*
+ * Transparent background theme (Settings → 背景設定 → 透明).
+ * The desktop wallpaper is painted by <WallpaperBackdrop>; every surface on
+ * top is frosted / liquid glass. Three depth tiers keep the hierarchy clear:
+ *   1. chrome   – sidebar, top bar: thin tint, strongest blur
+ *   2. surfaces – cards, panels, sections: light frost with a lit rim
+ *   3. overlays – modals, dropdowns, popovers: denser, deepest shadow
+ * Everything is scoped to html.theme-glass, so the default look is untouched.
+ */
+
+.theme-glass {
+  --glass-blur-chrome: blur(30px) saturate(180%);
+  --glass-blur-surface: blur(22px) saturate(165%);
+  --glass-blur-overlay: blur(36px) saturate(180%);
+  --glass-chrome-bg: linear-gradient(180deg, rgba(20, 30, 40, 0.42), rgba(12, 20, 28, 0.34));
+  --glass-surface-bg: linear-gradient(145deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.045) 55%, rgba(255, 255, 255, 0.07));
+  --glass-surface-hover-bg: linear-gradient(145deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.07) 55%, rgba(255, 255, 255, 0.1));
+  --glass-inset-bg: rgba(0, 0, 0, 0.18);
+  --glass-overlay-bg: linear-gradient(160deg, rgba(34, 46, 58, 0.78), rgba(16, 24, 32, 0.74));
+  --glass-border: rgba(255, 255, 255, 0.14);
+  --glass-border-strong: rgba(255, 255, 255, 0.26);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.24), inset 0 -1px 0 rgba(255, 255, 255, 0.04);
+  --glass-shadow: 0 10px 34px rgba(0, 0, 0, 0.24), 0 2px 8px rgba(0, 0, 0, 0.12);
+  --glass-shadow-overlay: 0 24px 70px rgba(0, 0, 0, 0.45), 0 4px 16px rgba(0, 0, 0, 0.25);
+  --glass-accent: #8ff3e0;
+  background: #0c161e;
+}
+
+/* ---- wallpaper ------------------------------------------------------ */
+.wallpaper-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  pointer-events: none;
+  /* Shown when the desktop uses a solid colour instead of an image. */
+  background:
+    radial-gradient(ellipse at 15% 20%, rgba(54, 203, 181, 0.35), transparent 55%),
+    radial-gradient(ellipse at 85% 80%, rgba(88, 110, 220, 0.35), transparent 55%),
+    linear-gradient(135deg, #0f2a33, #141d33);
+}
+.wallpaper-image {
+  position: absolute;
+  inset: 0;
+  left: 0;
+  top: 0;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  will-change: transform;
+}
+.wallpaper-dim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(6, 12, 18, 0.85), rgba(6, 12, 18, 1));
+}
+
+/* ---- layout --------------------------------------------------------- */
+.theme-glass .launcher-shell,
+.theme-glass .launcher-shell.ant-layout,
+.theme-glass .launcher-content {
+  background: transparent;
+}
+.theme-glass .launcher-shell { position: relative; z-index: 1; }
+
+/* Tier 1: chrome */
+.theme-glass .launcher-sidebar.ant-layout-sider {
+  background: var(--glass-chrome-bg);
+  backdrop-filter: var(--glass-blur-chrome);
+  border-right: 1px solid var(--glass-border);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.05), 6px 0 30px rgba(0, 0, 0, 0.18);
+}
+.theme-glass .launcher-topbar {
+  background: var(--glass-chrome-bg);
+  backdrop-filter: var(--glass-blur-chrome);
+  border-bottom: 1px solid var(--glass-border);
+  box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.04);
+}
+.theme-glass .launcher-sidebar .ant-menu-item-selected {
+  box-shadow: var(--glass-highlight), 0 4px 14px rgba(0, 0, 0, 0.2);
+}
+.theme-glass .launcher-wordmark span,
+.theme-glass .page-eyebrow { color: var(--glass-accent); }
+
+/* Tier 2: surfaces */
+.theme-glass .launch-setting-section,
+.theme-glass .settings-panel,
+.theme-glass .shortcut-card,
+.theme-glass .home-hero,
+.theme-glass .instances-page article,
+.theme-glass .instances-page > div > div.border-dashed,
+.theme-glass .content-card,
+.theme-glass .content-progress,
+.theme-glass .download-task,
+.theme-glass .download-location,
+.theme-glass .process-summary,
+.theme-glass .pack-preview,
+.theme-glass .background-option {
+  position: relative;
+  background: var(--glass-surface-bg);
+  backdrop-filter: var(--glass-blur-surface);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-highlight), var(--glass-shadow);
+}
+.theme-glass .shortcut-card:hover,
+.theme-glass .instances-page article:hover,
+.theme-glass .content-card:hover,
+.theme-glass .background-option:hover {
+  background: var(--glass-surface-hover-bg);
+  border-color: var(--glass-border-strong);
+}
+
+/* Liquid rim: a light-catching gradient edge, brighter top-left. */
+.theme-glass .launch-setting-section::before,
+.theme-glass .shortcut-card::before,
+.theme-glass .home-hero::before,
+.theme-glass .instances-page article::before,
+.theme-glass .content-card::before,
+.theme-glass .download-task::before,
+.theme-glass .background-option::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.55), rgba(255, 255, 255, 0.08) 35%, rgba(255, 255, 255, 0) 60%, rgba(255, 255, 255, 0.18));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+}
+.theme-glass .home-hero { background: radial-gradient(ellipse at 80% 30%, rgba(115, 234, 214, 0.18), transparent 60%), var(--glass-surface-bg); }
+.theme-glass .voxel { opacity: 0.9; }
+
+/* Recessed areas inside a surface (logs, paths, notes). */
+.theme-glass .global-log-output,
+.theme-glass .update-notes,
+.theme-glass .content-tabs {
+  background: var(--glass-inset-bg);
+  border-color: var(--glass-border);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+/* Text tuned for brighter backdrops. */
+.theme-glass .page-description,
+.theme-glass .settings-panel p,
+.theme-glass .content-summary,
+.theme-glass .shortcut-card p,
+.theme-glass .hero-copy p,
+.theme-glass .download-message { color: #d2e0e6; }
+.theme-glass .launcher-page h1,
+.theme-glass .launcher-page h2,
+.theme-glass .launcher-page h3 { text-shadow: 0 1px 12px rgba(0, 0, 0, 0.35); }
+
+/* Instances page uses Tailwind colours; tint them to the glass palette. */
+.theme-glass .instances-page button.bg-indigo-600,
+.theme-glass .primary-link {
+  background: linear-gradient(180deg, rgba(120, 240, 218, 0.95), rgba(64, 200, 178, 0.95));
+  color: #08302b;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 6px 18px rgba(54, 203, 181, 0.3);
+}
+.theme-glass .instances-page article .bg-indigo-600\/20 { background: rgba(255, 255, 255, 0.12); color: var(--glass-accent); }
+
+/* Tier 3: overlays (antd portals into <body>, hence html-level scoping). */
+.theme-glass .ant-modal .ant-modal-content,
+.theme-glass .ant-modal .ant-modal-header,
+.theme-glass .ant-drawer .ant-drawer-content {
+  background: transparent;
+}
+.theme-glass .ant-modal .ant-modal-container,
+.theme-glass .ant-modal .ant-modal-content,
+.theme-glass .ant-drawer .ant-drawer-content-wrapper {
+  background: var(--glass-overlay-bg);
+  backdrop-filter: var(--glass-blur-overlay);
+  border: 1px solid var(--glass-border-strong);
+  box-shadow: var(--glass-highlight), var(--glass-shadow-overlay);
+}
+.theme-glass .ant-modal-mask { background: rgba(4, 10, 16, 0.35); backdrop-filter: blur(6px); }
+.theme-glass .ant-select-dropdown,
+.theme-glass .ant-dropdown .ant-dropdown-menu,
+.theme-glass .ant-popover .ant-popover-inner,
+.theme-glass .ant-message .ant-message-notice-content,
+.theme-glass .ant-notification .ant-notification-notice,
+.theme-glass .ant-tooltip .ant-tooltip-inner {
+  background: var(--glass-overlay-bg);
+  backdrop-filter: var(--glass-blur-overlay);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-highlight), var(--glass-shadow-overlay);
+}
+.theme-glass .account-popup { background: transparent; }
+
+/* Form controls: clear glass wells. */
+.theme-glass .ant-input,
+.theme-glass .ant-input-affix-wrapper,
+.theme-glass .ant-input-number,
+.theme-glass .ant-select .ant-select-selector,
+.theme-glass .ant-select-outlined,
+.theme-glass .instances-page .bg-slate-800 {
+  background: rgba(255, 255, 255, 0.07);
+  border-color: var(--glass-border);
+  backdrop-filter: blur(10px);
+}
+.theme-glass .ant-btn-default,
+.theme-glass .ant-btn-variant-outlined {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: var(--glass-border);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+.theme-glass .ant-btn-primary:not(:disabled) {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.45), 0 6px 18px rgba(54, 203, 181, 0.28);
+}
+.theme-glass .ant-tabs-nav::before { border-color: var(--glass-border); }
+.theme-glass .ant-alert {
+  backdrop-filter: var(--glass-blur-surface);
+  box-shadow: var(--glass-highlight);
+}
+
+/* Without backdrop-filter support, fall back to denser tints. */
+@supports not (backdrop-filter: blur(1px)) {
+  .theme-glass { --glass-surface-bg: rgba(20, 34, 44, 0.86); --glass-chrome-bg: rgba(14, 24, 32, 0.92); }
+}
+
+/* ---- Settings → 背景設定 picker (both themes) ------------------------ */
+.background-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+  gap: 16px;
+}
+.background-option {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+  border: 1px solid #304651;
+  border-radius: 14px;
+  background: #11202a;
+}
+.background-option:hover { border-color: #5a9c92; }
+.background-option.is-selected,
+.theme-glass .background-option.is-selected {
+  border-color: #73ead6;
+  box-shadow: 0 0 0 1px #73ead6, 0 8px 26px rgba(54, 203, 181, 0.22);
+}
+.background-preview {
+  position: relative;
+  display: block;
+  height: 120px;
+  border-radius: 10px;
+  overflow: hidden;
+  background-size: cover;
+  background-position: center;
+  background-color: #0f2a33;
+}
+.background-preview-transparent:not([style]) {
+  background-image:
+    radial-gradient(ellipse at 15% 20%, rgba(54, 203, 181, 0.45), transparent 55%),
+    radial-gradient(ellipse at 85% 80%, rgba(88, 110, 220, 0.45), transparent 55%);
+}
+.background-preview > span { position: absolute; display: block; }
+.background-preview-sidebar { left: 0; top: 0; bottom: 0; width: 16%; }
+.background-preview-card { left: 24%; top: 18%; width: 68%; height: 34%; border-radius: 6px; }
+.background-preview-card.is-small { top: 60%; width: 32%; height: 24%; }
+.background-preview-default .background-preview-sidebar { background: #101d26; }
+.background-preview-default .background-preview-card { background: #152731e6; border: 1px solid #304651; }
+.background-preview-transparent .background-preview-sidebar,
+.background-preview-transparent .background-preview-card {
+  background: linear-gradient(145deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0.08));
+  backdrop-filter: blur(8px) saturate(160%);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+.background-preview-transparent .background-preview-sidebar { border-width: 0 1px 0 0; }
+.background-option-text { display: flex; flex-direction: column; gap: 4px; padding: 0 4px 4px; }
+.background-option-text strong { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; }
+.background-option-text strong .anticon { color: #73ead6; }
+.background-option-text > span { color: #a5b8c3; font-size: 12px; line-height: 1.7; }
+.theme-glass .background-option-text > span { color: #d2e0e6; }

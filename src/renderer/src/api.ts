@@ -43,6 +43,8 @@ const api: Window["api"] = {
 
   getMinecraftVersions: () => call("get_minecraft_versions"),
   getGpuAdapters: () => call("get_gpus"),
+  getWallpaper: (knownKey) =>
+    call("appearance_wallpaper", { knownKey: knownKey ?? null }),
   getInstances: () => call("get_instances"),
   getInstanceGroups: () => call("groups_list"),
   createInstanceGroup: (name) => call("groups_create", { name }),

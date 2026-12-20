@@ -37,8 +37,39 @@ import CrashDiagnosisModal from "./components/CrashDiagnosis";
 import { useDownloads } from "./hooks/useDownloads";
 import { isDownloadActive } from "../../shared/content";
 import { useEffect, useState } from "react";
+import { useAppearance } from "./appearance";
+import WallpaperBackdrop from "./components/WallpaperBackdrop";
 
 const { Sider, Content } = Layout;
+
+const baseTokens = {
+  colorPrimary: "#36cbb5",
+  colorBgBase: "#101b24",
+  colorBgContainer: "#15232e",
+  colorBgElevated: "#192a36",
+  colorBorder: "#304653",
+  colorText: "#edf5f7",
+  colorTextSecondary: "#a5b8c3",
+  borderRadius: 10,
+  fontFamily: '"Segoe UI", "Microsoft JhengHei", sans-serif',
+  controlHeight: 38,
+};
+
+// Transparent background: translucent surfaces so the wallpaper shows
+// through; the frosted blur itself comes from CSS (.theme-glass).
+const glassTokens = {
+  ...baseTokens,
+  colorBgContainer: "rgba(255, 255, 255, 0.07)",
+  colorBgElevated: "rgba(18, 30, 40, 0.72)",
+  colorBgLayout: "transparent",
+  colorBorder: "rgba(255, 255, 255, 0.16)",
+  colorBorderSecondary: "rgba(255, 255, 255, 0.1)",
+  colorText: "#f4f9fb",
+  colorTextSecondary: "#c9d8df",
+  colorFillTertiary: "rgba(255, 255, 255, 0.08)",
+  colorFillSecondary: "rgba(255, 255, 255, 0.12)",
+  borderRadius: 12,
+};
 
 const onSearch = (value: string) => {
   console.log("search:", value);
@@ -84,6 +115,13 @@ const App: React.FC = () => {
   const { pathname } = useLocation();
   const { tasks: downloads } = useDownloads();
   const activeDownloads = downloads.filter(isDownloadActive).length;
+  const appearance = useAppearance();
+  const glass = appearance.background === "transparent";
+
+  // On <html> so popups antd portals into <body> (modals, dropdowns) match.
+  useEffect(() => {
+    document.documentElement.classList.toggle("theme-glass", glass);
+  }, [glass]);
 
   const accountOptions = accounts.map((account) => ({
     value: String(account.xboxXuid),
@@ -159,20 +197,10 @@ const App: React.FC = () => {
     <ConfigProvider
       theme={{
         algorithm: theme.darkAlgorithm,
-        token: {
-          colorPrimary: "#36cbb5",
-          colorBgBase: "#101b24",
-          colorBgContainer: "#15232e",
-          colorBgElevated: "#192a36",
-          colorBorder: "#304653",
-          colorText: "#edf5f7",
-          colorTextSecondary: "#a5b8c3",
-          borderRadius: 10,
-          fontFamily: '"Segoe UI", "Microsoft JhengHei", sans-serif',
-          controlHeight: 38,
-        },
+        token: glass ? glassTokens : baseTokens,
       }}
     >
+      {glass && <WallpaperBackdrop dim={appearance.wallpaperDim} />}
       <Layout className="launcher-shell h-full w-full">
         <Sider
           collapsible
@@ -199,8 +227,13 @@ const App: React.FC = () => {
                     collapsedIconSize: 22,
                     iconSize: 22,
                     darkItemBg: "transparent",
-                    darkItemSelectedBg: "#244b4b",
-                    darkItemSelectedColor: "#73ead6",
+                    darkItemSelectedBg: glass
+                      ? "rgba(255, 255, 255, 0.16)"
+                      : "#244b4b",
+                    darkItemSelectedColor: glass ? "#ffffff" : "#73ead6",
+                    darkItemHoverBg: glass
+                      ? "rgba(255, 255, 255, 0.08)"
+                      : undefined,
                   },
                 },
               }}
@@ -228,9 +261,13 @@ const App: React.FC = () => {
 
         <Content
           className="launcher-content relative bg-cover bg-center w-full h-full"
-          style={{
-            backgroundImage: `linear-gradient(90deg, rgba(10, 21, 29, .30), rgba(10, 21, 29, .30)), url(${october})`,
-          }}
+          style={
+            glass
+              ? undefined
+              : {
+                  backgroundImage: `linear-gradient(90deg, rgba(10, 21, 29, .30), rgba(10, 21, 29, .30)), url(${october})`,
+                }
+          }
         >
           <div className="launcher-topbar">
             <span className="launcher-wordmark">
@@ -253,23 +290,36 @@ const App: React.FC = () => {
               </Button>
               <div className="launcher-account">
                 <ConfigProvider
-                  theme={{
-                    token: {
-                      colorBgElevated: "#071b38",
-                      colorText: "#e6f0ff",
-                      colorTextSecondary: "#9bb2d1",
-                      colorBorder: "#244b7a",
-                    },
-                    components: {
-                      Select: {
-                        selectorBg: "#0b2346",
-                        optionActiveBg: "#12345f",
-                        optionSelectedBg: "#1b477a",
-                        optionSelectedColor: "#ffffff",
-                        colorTextPlaceholder: "#9bb2d1",
-                      },
-                    },
-                  }}
+                  theme={
+                    glass
+                      ? {
+                          components: {
+                            Select: {
+                              selectorBg: "rgba(255, 255, 255, 0.08)",
+                              optionActiveBg: "rgba(255, 255, 255, 0.1)",
+                              optionSelectedBg: "rgba(255, 255, 255, 0.18)",
+                              optionSelectedColor: "#ffffff",
+                            },
+                          },
+                        }
+                      : {
+                          token: {
+                            colorBgElevated: "#071b38",
+                            colorText: "#e6f0ff",
+                            colorTextSecondary: "#9bb2d1",
+                            colorBorder: "#244b7a",
+                          },
+                          components: {
+                            Select: {
+                              selectorBg: "#0b2346",
+                              optionActiveBg: "#12345f",
+                              optionSelectedBg: "#1b477a",
+                              optionSelectedColor: "#ffffff",
+                              colorTextPlaceholder: "#9bb2d1",
+                            },
+                          },
+                        }
+                  }
                 >
                   <Select
                     key={accounts.map((account) => account.xboxXuid).join("|")}
@@ -314,7 +364,7 @@ const App: React.FC = () => {
                       );
                     }}
                     popupRender={(menu) => (
-                      <div className="w-full max-w-[calc(100vw-2rem)] rounded-xl bg-[#071b38] p-1">
+                      <div className="account-popup w-full max-w-[calc(100vw-2rem)] rounded-xl bg-[#071b38] p-1">
                         {menu}
                         <Divider className="my-2 border-slate-700" />
                         {selectedAccountInfo?.isExpired && (

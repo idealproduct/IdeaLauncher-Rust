@@ -133,6 +133,10 @@ declare global {
         error?: string;
       }>;
       getGpuAdapters(): Promise<GpuAdapterSummary[]>;
+      /** Desktop wallpaper; `dataUrl` is omitted when `knownKey` is current. */
+      getWallpaper(
+        knownKey?: string,
+      ): Promise<{ key: string; dataUrl?: string | null } | null>;
       getInstances(): Promise<InstanceSummary[]>;
       getInstanceGroups(): Promise<InstanceGroup[]>;
       createInstanceGroup(name: string): Promise<InstanceGroup[]>;

@@ -27,6 +27,7 @@ pub mod process;
 pub mod server;
 pub mod util;
 pub mod version;
+pub mod wallpaper;
 
 pub use anyhow::{anyhow, bail, Context, Error, Result};
 

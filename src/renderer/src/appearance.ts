@@ -1,0 +1,66 @@
+// Appearance preferences (background theme). Stored locally per device: they
+// only affect this launcher window, not game launches.
+import { useSyncExternalStore } from "react";
+
+export type BackgroundMode = "default" | "transparent";
+
+export interface AppearanceSettings {
+  background: BackgroundMode;
+  /** Darkening over the wallpaper, 0–80 (%). Keeps text readable. */
+  wallpaperDim: number;
+}
+
+export const defaultAppearance: AppearanceSettings = {
+  background: "default",
+  wallpaperDim: 25,
+};
+
+const STORAGE_KEY = "idealauncher.appearance";
+const listeners = new Set<() => void>();
+
+function clampDim(value: unknown): number {
+  const number = typeof value === "number" && Number.isFinite(value) ? value : defaultAppearance.wallpaperDim;
+  return Math.min(80, Math.max(0, Math.round(number)));
+}
+
+function load(): AppearanceSettings {
+  try {
+    const raw = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null") as Partial<AppearanceSettings> | null;
+    if (!raw || typeof raw !== "object") return defaultAppearance;
+    return {
+      background: raw.background === "transparent" ? "transparent" : "default",
+      wallpaperDim: clampDim(raw.wallpaperDim),
+    };
+  } catch {
+    return defaultAppearance;
+  }
+}
+
+let current = load();
+
+export function getAppearance(): AppearanceSettings {
+  return current;
+}
+
+export function setAppearance(patch: Partial<AppearanceSettings>): void {
+  current = {
+    ...current,
+    ...patch,
+    wallpaperDim: clampDim(patch.wallpaperDim ?? current.wallpaperDim),
+  };
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(current));
+  } catch {
+    // Storage full or unavailable: keep the in-memory value for this session.
+  }
+  listeners.forEach((listener) => listener());
+}
+
+function subscribe(listener: () => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+export function useAppearance(): AppearanceSettings {
+  return useSyncExternalStore(subscribe, getAppearance);
+}

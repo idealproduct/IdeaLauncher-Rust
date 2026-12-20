@@ -55,6 +55,7 @@ pub fn run() {
             commands::auth_logout,
             commands::get_minecraft_versions,
             commands::get_gpus,
+            commands::appearance_wallpaper,
             commands::get_instances,
             commands::open_instance_directory,
             commands::open_content_directory,
