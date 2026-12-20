@@ -24,6 +24,7 @@ import {
   theme,
 } from "antd";
 import october from "./assets/october.png";
+import appIcon from "./assets/app-icon.png";
 import { Route, Routes, useLocation, useNavigate } from "react-router-dom";
 import Home from "./pages/Home";
 import Instances from "./pages/Instances";
@@ -183,7 +184,7 @@ const App: React.FC = () => {
             title="IdeaLauncher"
             aria-label="IdeaLauncher"
           >
-            i<span>◈</span>
+            <img src={appIcon} alt="" draggable={false} />
           </div>
 
           <div className="sidebar-navigation flex flex-col">

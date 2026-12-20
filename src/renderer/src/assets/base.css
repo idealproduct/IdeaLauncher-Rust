@@ -7,8 +7,8 @@ button, a { transition: background-color .2s, border-color .2s, transform .2s; }
 :focus-visible { outline: 2px solid #73ead6; outline-offset: 4px; }
 .launcher-shell { min-height: 100%; }
 .launcher-sidebar.ant-layout-sider { background: #101d26; border-right: 1px solid #ffffff0d; }
-.launcher-brand { margin: 22px auto 32px; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; gap: 1px; border-radius: 13px; color: #0c2829; background: #68dfc7; font-size: 27px; font-weight: 800; box-shadow: 0 5px 24px #36cbb518; }
-.launcher-brand span { font-size: 21px; }
+.launcher-brand { margin: 22px auto 32px; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; }
+.launcher-brand img { width: 100%; height: 100%; display: block; user-select: none; }
 .sidebar-navigation { height: calc(100% - 94px); padding-bottom: 16px; }
 .launcher-sidebar .ant-menu { background: transparent; }
 .launcher-sidebar .ant-menu.ant-menu-inline-collapsed { width: 100%; }
