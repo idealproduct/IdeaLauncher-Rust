@@ -2,7 +2,6 @@ import LogWindow, { openLogs } from "./components/LogWindow";
 import React from "react";
 import {
   FolderOutlined,
-  HomeFilled,
   LogoutOutlined,
   PlusOutlined,
   SettingOutlined,
@@ -25,8 +24,13 @@ import {
 } from "antd";
 import october from "./assets/october.png";
 import appIcon from "./assets/app-icon.png";
-import { Route, Routes, useLocation, useNavigate } from "react-router-dom";
-import Home from "./pages/Home";
+import {
+  Navigate,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
 import Instances from "./pages/Instances";
 import Settings from "./pages/Settings";
 import Discover from "./pages/Discover";
@@ -76,11 +80,6 @@ const onSearch = (value: string) => {
 };
 
 const items: MenuProps["items"] = [
-  {
-    key: "/",
-    icon: <HomeFilled />,
-    label: "Home",
-  },
   {
     key: "/instances",
     icon: <FolderOutlined />,
@@ -408,7 +407,7 @@ const App: React.FC = () => {
             </div>
           </div>
           <Routes>
-            <Route path="/" element={<Home />} />
+            <Route path="/" element={<Navigate to="/instances" replace />} />
 
             <Route path="/instances" element={<Instances />} />
 
