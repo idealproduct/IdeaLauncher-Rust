@@ -7,8 +7,6 @@ import {
   Tabs,
   Slider,
   Switch,
-  Segmented,
-  Tag,
   message,
 } from "antd";
 import {
@@ -18,17 +16,10 @@ import {
 } from "@ant-design/icons";
 import october from "../assets/october.png";
 import {
-  liveFpsOptions,
   setAppearance,
   useAppearance,
   type BackgroundMode,
-  type LiveFps,
 } from "../appearance";
-import {
-  loadWallpaper,
-  useLiveWallpaperActive,
-  useLiveWallpaperFps,
-} from "../components/WallpaperBackdrop";
 import LaunchSettingsFields from "../components/LaunchSettingsFields";
 import {
   checkForAppUpdate,
@@ -62,36 +53,6 @@ export default function Settings(): React.JSX.Element {
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [autoUpdate, setAutoUpdate] = useState(getAutoUpdateEnabled);
   const appearance = useAppearance();
-  const liveActive = useLiveWallpaperActive();
-  const liveFps = useLiveWallpaperFps();
-  const [wallpaper, setWallpaper] = useState<string>();
-  const [wallpaperState, setWallpaperState] = useState<
-    "idle" | "loading" | "ready" | "missing" | "error"
-  >("idle");
-  const [wallpaperError, setWallpaperError] = useState("");
-
-  useEffect(() => {
-    if (tab !== "appearance") return;
-    let active = true;
-    setWallpaperState("loading");
-    void loadWallpaper()
-      .then((url) => {
-        if (!active) return;
-        setWallpaper(url);
-        setWallpaperState(url ? "ready" : "missing");
-      })
-      .catch((reason: unknown) => {
-        if (!active) return;
-        setWallpaperError(
-          reason instanceof Error ? reason.message : String(reason),
-        );
-        setWallpaperState("error");
-      });
-    return () => {
-      active = false;
-    };
-  }, [tab]);
-
   const backgroundOptions: {
     value: BackgroundMode;
     title: string;
@@ -103,13 +64,6 @@ export default function Settings(): React.JSX.Element {
       title: "預設",
       description: "IdeaLauncher 原本的深色主題與背景圖。",
       preview: october,
-    },
-    {
-      value: "transparent",
-      title: "透明",
-      description:
-        "透出目前的桌面桌布（不顯示桌面圖示），介面元件改用霧面玻璃，呈現層次感。",
-      preview: wallpaper,
     },
     {
       value: "clear",
@@ -283,84 +237,6 @@ export default function Settings(): React.JSX.Element {
                     type="info"
                     showIcon
                     title="若最大化後動態桌布停止，請在 Lively / Wallpaper Engine 的應用程式規則中把 IdeaLauncher 設為繼續播放。"
-                  />
-                )}
-                {appearance.background === "transparent" && (
-                  <Form layout="vertical" style={{ marginTop: 24 }}>
-                    <Form.Item
-                      label={`桌布暗度：${appearance.wallpaperDim}%`}
-                      extra="調暗桌布以提高文字可讀性。"
-                    >
-                      <Slider
-                        min={0}
-                        max={80}
-                        step={5}
-                        marks={{ 0: "0%", 40: "40%", 80: "80%" }}
-                        value={appearance.wallpaperDim}
-                        onChange={(value) =>
-                          setAppearance({ wallpaperDim: value })
-                        }
-                      />
-                    </Form.Item>
-                    <Form.Item
-                      label="動態桌布"
-                      extra="支援 Lively Wallpaper 與 Wallpaper Engine，同樣不會顯示桌面圖示。啟動器在背景時會降到每秒 5 張、最小化時暫停，以減少效能負擔。"
-                    >
-                      <div className="live-wallpaper-row">
-                        <Switch
-                          checked={appearance.liveWallpaper}
-                          onChange={(checked) =>
-                            setAppearance({ liveWallpaper: checked })
-                          }
-                        />
-                        <span>顯示動態桌布</span>
-                        {appearance.liveWallpaper && (
-                          <Tag color={liveActive ? "success" : "default"}>
-                            {liveActive
-                              ? liveFps > 0
-                                ? `正在顯示動態桌布 · 實際 ${liveFps} FPS`
-                                : "正在顯示動態桌布"
-                              : "未偵測到，使用靜態桌布"}
-                          </Tag>
-                        )}
-                      </div>
-                    </Form.Item>
-                    {appearance.liveWallpaper && (
-                      <Form.Item
-                        label="動態桌布更新頻率"
-                        extra="45、60 FPS 會使用較多 CPU；實際張數受擷取速度限制，可在上方看到目前的實際 FPS。"
-                      >
-                        <Segmented<LiveFps>
-                          value={appearance.liveFps}
-                          options={liveFpsOptions.map((value) => ({
-                            value,
-                            label: `${value} FPS`,
-                          }))}
-                          onChange={(value) =>
-                            setAppearance({ liveFps: value })
-                          }
-                        />
-                      </Form.Item>
-                    )}
-                  </Form>
-                )}
-                {appearance.background !== "clear" &&
-                  wallpaperState === "missing" &&
-                  !liveActive && (
-                  <Alert
-                    type="info"
-                    showIcon
-                    title="找不到桌布圖片"
-                    description="桌面目前可能使用純色背景。透明主題會改用預設的漸層背景，設定桌布圖片後切回啟動器即會更新。"
-                  />
-                )}
-                {appearance.background !== "clear" &&
-                  wallpaperState === "error" && (
-                  <Alert
-                    type="warning"
-                    showIcon
-                    title="無法讀取桌布"
-                    description={wallpaperError}
                   />
                 )}
               </section>

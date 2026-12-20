@@ -38,7 +38,6 @@ import { useDownloads } from "./hooks/useDownloads";
 import { isDownloadActive } from "../../shared/content";
 import { useEffect, useState } from "react";
 import { useAppearance } from "./appearance";
-import WallpaperBackdrop from "./components/WallpaperBackdrop";
 
 const { Sider, Content } = Layout;
 
@@ -55,7 +54,7 @@ const baseTokens = {
   controlHeight: 38,
 };
 
-// Transparent background: translucent surfaces so the wallpaper shows
+// 真透明 background: translucent surfaces so the wallpaper shows
 // through; the frosted blur itself comes from CSS (.theme-glass).
 const glassTokens = {
   ...baseTokens,
@@ -117,13 +116,13 @@ const App: React.FC = () => {
   const activeDownloads = downloads.filter(isDownloadActive).length;
   const appearance = useAppearance();
   const clear = appearance.background === "clear";
-  const glass = appearance.background === "transparent" || clear;
+  const glass = clear;
 
   // On <html> so popups antd portals into <body> (modals, dropdowns) match.
   useEffect(() => {
     document.documentElement.classList.toggle("theme-glass", glass);
     document.documentElement.classList.toggle("theme-clear", clear);
-  }, [glass, clear]);
+  }, [clear]);
 
   // Truly transparent: only the wallpaper shows behind the window.
   useEffect(() => {
@@ -207,13 +206,6 @@ const App: React.FC = () => {
         token: glass ? glassTokens : baseTokens,
       }}
     >
-      {glass && !clear && (
-        <WallpaperBackdrop
-          dim={appearance.wallpaperDim}
-          live={appearance.liveWallpaper}
-          fps={appearance.liveFps}
-        />
-      )}
       <Layout className="launcher-shell h-full w-full">
         <Sider
           collapsible

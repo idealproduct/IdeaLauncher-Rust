@@ -117,40 +117,6 @@ pub async fn get_gpus() -> Vec<GpuAdapterSummary> {
 
 // ----------------------------------------------------------- appearance --
 
-/// Current desktop wallpaper for the transparent background. Pass the last
-/// `key` received to skip re-sending an unchanged image.
-#[tauri::command]
-pub async fn appearance_wallpaper(known_key: Option<String>) -> CmdResult<Option<idea_core::wallpaper::Wallpaper>> {
-    tokio::task::spawn_blocking(move || idea_core::wallpaper::current(known_key.as_deref()))
-        .await
-        .map_err(|e| e.to_string())?
-        .map_err(err)
-}
-
-/// One frame of a live wallpaper (Lively Wallpaper, Wallpaper Engine) behind
-/// this window: 16 header bytes (x, y, width, height as little-endian i32,
-/// physical screen pixels) then a JPEG. Empty when no live wallpaper runs.
-#[tauri::command]
-pub async fn appearance_live_wallpaper_frame(
-    window: tauri::WebviewWindow,
-    max_width: Option<u32>,
-) -> CmdResult<tauri::ipc::Response> {
-    let position = window.inner_position().map_err(|e| e.to_string())?;
-    let size = window.inner_size().map_err(|e| e.to_string())?;
-    let target = idea_core::live_wallpaper::Rect {
-        x: position.x,
-        y: position.y,
-        width: size.width as i32,
-        height: size.height as i32,
-    };
-    let max_width = max_width.unwrap_or(1600).clamp(320, 3840);
-    let frame = tokio::task::spawn_blocking(move || idea_core::live_wallpaper::capture(target, max_width, 82))
-        .await
-        .map_err(|e| e.to_string())?
-        .map_err(err)?;
-    Ok(tauri::ipc::Response::new(frame.map(|frame| frame.into_bytes()).unwrap_or_default()))
-}
-
 /// Truly transparent background: show only the wallpaper behind this window
 /// (desktop icons cut out, a wallpaper backdrop right below it; kept in step
 /// as it moves, removed when minimised, closed or disabled).

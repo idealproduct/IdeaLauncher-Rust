@@ -1,7 +1,7 @@
 /*
- * Transparent background theme (Settings → 背景設定 → 透明).
- * The desktop wallpaper is painted by <WallpaperBackdrop>; every surface on
- * top is frosted / liquid glass. Three depth tiers keep the hierarchy clear:
+ * Glass surfaces for the 真透明 background (Settings → 背景設定), always
+ * together with html.theme-clear below; every surface is frosted / liquid glass.
+ * Three depth tiers keep the hierarchy clear:
  *   1. chrome   – sidebar, top bar: thin tint, strongest blur
  *   2. surfaces – cards, panels, sections: light frost with a lit rim
  *   3. overlays – modals, dropdowns, popovers: denser, deepest shadow
@@ -24,43 +24,6 @@
   --glass-shadow-overlay: 0 24px 70px rgba(0, 0, 0, 0.45), 0 4px 16px rgba(0, 0, 0, 0.25);
   --glass-accent: #8ff3e0;
   background: #0c161e;
-}
-
-/* ---- wallpaper ------------------------------------------------------ */
-.wallpaper-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 0;
-  overflow: hidden;
-  pointer-events: none;
-  /* Shown when the desktop uses a solid colour instead of an image. */
-  background:
-    radial-gradient(ellipse at 15% 20%, rgba(54, 203, 181, 0.35), transparent 55%),
-    radial-gradient(ellipse at 85% 80%, rgba(88, 110, 220, 0.35), transparent 55%),
-    linear-gradient(135deg, #0f2a33, #141d33);
-}
-.wallpaper-image {
-  position: absolute;
-  inset: 0;
-  left: 0;
-  top: 0;
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
-  will-change: transform;
-}
-.wallpaper-live {
-  position: absolute;
-  left: 0;
-  top: 0;
-  transform-origin: 0 0;
-  transition: opacity 0.4s ease;
-  will-change: transform;
-}
-.wallpaper-dim {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(180deg, rgba(6, 12, 18, 0.85), rgba(6, 12, 18, 1));
 }
 
 /* ---- layout --------------------------------------------------------- */
@@ -281,11 +244,6 @@ html.theme-clear {
   background-position: center;
   background-color: #0f2a33;
 }
-.background-preview-transparent:not([style]) {
-  background-image:
-    radial-gradient(ellipse at 15% 20%, rgba(54, 203, 181, 0.45), transparent 55%),
-    radial-gradient(ellipse at 85% 80%, rgba(88, 110, 220, 0.45), transparent 55%);
-}
 .background-preview > span { position: absolute; display: block; }
 .background-preview-sidebar { left: 0; top: 0; bottom: 0; width: 16%; }
 .background-preview-card { left: 24%; top: 18%; width: 68%; height: 34%; border-radius: 6px; }
@@ -299,19 +257,15 @@ html.theme-clear {
     linear-gradient(135deg, #1b3a4a, #23203f);
 }
 .background-preview-clear .background-preview-sidebar,
-.background-preview-clear .background-preview-card,
-.background-preview-transparent .background-preview-sidebar,
-.background-preview-transparent .background-preview-card {
+.background-preview-clear .background-preview-card {
   background: linear-gradient(145deg, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0.08));
   backdrop-filter: blur(8px) saturate(160%);
   border: 1px solid rgba(255, 255, 255, 0.35);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4);
 }
-.background-preview-transparent .background-preview-sidebar,
 .background-preview-clear .background-preview-sidebar { border-width: 0 1px 0 0; }
 .background-option-text { display: flex; flex-direction: column; gap: 4px; padding: 0 4px 4px; }
 .background-option-text strong { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; }
 .background-option-text strong .anticon { color: #73ead6; }
 .background-option-text > span { color: #a5b8c3; font-size: 12px; line-height: 1.7; }
 .theme-glass .background-option-text > span { color: #d2e0e6; }
-.live-wallpaper-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }

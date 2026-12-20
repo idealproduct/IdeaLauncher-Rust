@@ -10,7 +10,7 @@ use idea_core::icon_cutout::IconCutout;
 use std::sync::Arc;
 use tauri::{AppHandle, Emitter, Manager, WindowEvent};
 
-/// WebView2 arguments; must match `additionalBrowserArgs` in tauri.conf.json, because every webview of the app shares one WebView2 environment. Keeps wry's defaults and asks for the high-performance (discrete) GPU, so the glass effects and live wallpaper do not stutter on a laptop's iGPU.
+/// WebView2 arguments; must match `additionalBrowserArgs` in tauri.conf.json, because every webview of the app shares one WebView2 environment. Keeps wry's defaults and asks for the high-performance (discrete) GPU, so the glass effects do not stutter on a laptop's iGPU.
 pub(crate) const BROWSER_ARGS: &str =
     "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --force_high_performance_gpu";
 
@@ -103,8 +103,6 @@ pub fn run() {
             commands::auth_logout,
             commands::get_minecraft_versions,
             commands::get_gpus,
-            commands::appearance_wallpaper,
-            commands::appearance_live_wallpaper_frame,
             commands::appearance_set_clear_mode,
             commands::get_instances,
             commands::open_instance_directory,

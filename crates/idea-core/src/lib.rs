@@ -22,14 +22,12 @@ pub mod instances;
 pub mod java;
 pub mod launch;
 pub mod launcher;
-pub mod live_wallpaper;
 pub mod logs;
 pub mod paths;
 pub mod process;
 pub mod server;
 pub mod util;
 pub mod version;
-pub mod wallpaper;
 pub mod wallpaper_backdrop;
 
 pub use anyhow::{anyhow, bail, Context, Error, Result};

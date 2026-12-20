@@ -39,5 +39,3 @@ tempfile = "3"
 trash = "5"
 hickory-resolver = { version = "0.25", default-features = false, features = ["system-config", "tokio"] }
 
-[profile.dev.package.jpeg-encoder]
-opt-level = 3
