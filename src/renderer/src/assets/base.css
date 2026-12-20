@@ -57,6 +57,7 @@ button, a { transition: background-color .2s, border-color .2s, transform .2s; }
 .voxel-back { left: 45%; top: 50px; width: 80px; height: 80px; opacity: .45; }
 .art-caption { position: absolute; bottom: 12px; left: 14%; font-size: 9px; letter-spacing: .23em; color: #7ca6a3; }
 .home-section-heading { display: flex; align-items: center; justify-content: space-between; margin: 30px 0 15px; }
+.home-section-heading:first-child { margin-top: 0; }
 .home-section-heading h2 { font-size: 16px; font-weight: 650; }
 .home-section-heading > span { font-size: 11px; color: #829da9; }
 .home-shortcuts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
