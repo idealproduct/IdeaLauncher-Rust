@@ -1,0 +1,41 @@
+[package]
+name = "idea-core"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+description = "IdeaLauncher core: Minecraft install, launch, auth and content management"
+
+[dependencies]
+anyhow.workspace = true
+thiserror.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+reqwest.workspace = true
+futures.workspace = true
+uuid.workspace = true
+regex.workspace = true
+once_cell.workspace = true
+chrono.workspace = true
+sha1.workspace = true
+sha2.workspace = true
+md-5.workspace = true
+hex.workspace = true
+base64.workspace = true
+url.workspace = true
+zip.workspace = true
+flate2.workspace = true
+tar.workspace = true
+dirs.workspace = true
+log.workspace = true
+aes-gcm.workspace = true
+rand.workspace = true
+urlencoding.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.59", features = ["Win32_Security_Cryptography", "Win32_Foundation", "Win32_System_Memory", "Win32_System_SystemInformation"] }
+
+[dev-dependencies]
+tempfile.workspace = true

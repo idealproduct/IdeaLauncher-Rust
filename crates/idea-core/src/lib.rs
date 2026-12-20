@@ -1,0 +1,29 @@
+//! IdeaLauncher core library.
+//!
+//! Everything that used to live in the Electron main process (and the XMCL
+//! libraries it relied on) is implemented here without any UI dependency.
+//! The Tauri shell in `src-tauri` exposes these services as commands and
+//! forwards [`events::EventSink`] notifications to the web UI.
+
+pub mod auth;
+pub mod concurrency;
+pub mod content;
+pub mod events;
+pub mod gpu;
+pub mod http;
+pub mod images;
+pub mod installer;
+pub mod instances;
+pub mod java;
+pub mod launch;
+pub mod launcher;
+pub mod logs;
+pub mod paths;
+pub mod process;
+pub mod util;
+pub mod version;
+
+pub use anyhow::{anyhow, bail, Context, Error, Result};
+
+mod core;
+pub use crate::core::Core;
