@@ -37,16 +37,25 @@ const liveListeners = new Set<() => void>();
 function setLiveActive(value: boolean): void {
   if (liveActive === value) return;
   liveActive = value;
+  if (!value) liveMeasuredFps = 0;
   liveListeners.forEach((listener) => listener());
 }
+// Frames per second actually drawn, measured over about one second.
+let liveMeasuredFps = 0;
+function setLiveMeasuredFps(value: number): void {
+  if (liveMeasuredFps === value) return;
+  liveMeasuredFps = value;
+  liveListeners.forEach((listener) => listener());
+}
+function subscribeLive(listener: () => void): () => void {
+  liveListeners.add(listener);
+  return () => liveListeners.delete(listener);
+}
 export function useLiveWallpaperActive(): boolean {
-  return useSyncExternalStore(
-    (listener) => {
-      liveListeners.add(listener);
-      return () => liveListeners.delete(listener);
-    },
-    () => liveActive,
-  );
+  return useSyncExternalStore(subscribeLive, () => liveActive);
+}
+export function useLiveWallpaperFps(): number {
+  return useSyncExternalStore(subscribeLive, () => liveMeasuredFps);
 }
 
 /** Frame rate while the launcher is not focused (e.g. while playing). */
@@ -140,6 +149,8 @@ export default function WallpaperBackdrop({
     }
     let stopped = false;
     let timer: number | undefined;
+    let windowStart = performance.now();
+    let windowFrames = 0;
     const schedule = (delay: number): void => {
       if (!stopped) timer = window.setTimeout(() => void tick(), delay);
     };
@@ -191,6 +202,13 @@ export default function WallpaperBackdrop({
         canvas.style.height = `${height / scale}px`;
         setShowLive(true);
         setLiveActive(true);
+        windowFrames += 1;
+        const now = performance.now();
+        if (now - windowStart >= 1000) {
+          setLiveMeasuredFps(Math.round((windowFrames * 1000) / (now - windowStart)));
+          windowStart = now;
+          windowFrames = 0;
+        }
         const target = document.hasFocus() ? fps : Math.min(fps, BACKGROUND_FPS);
         schedule(Math.max(0, 1000 / target - (performance.now() - started)));
       } catch {

@@ -27,6 +27,7 @@ import {
 import {
   loadWallpaper,
   useLiveWallpaperActive,
+  useLiveWallpaperFps,
 } from "../components/WallpaperBackdrop";
 import LaunchSettingsFields from "../components/LaunchSettingsFields";
 import {
@@ -62,6 +63,7 @@ export default function Settings(): React.JSX.Element {
   const [autoUpdate, setAutoUpdate] = useState(getAutoUpdateEnabled);
   const appearance = useAppearance();
   const liveActive = useLiveWallpaperActive();
+  const liveFps = useLiveWallpaperFps();
   const [wallpaper, setWallpaper] = useState<string>();
   const [wallpaperState, setWallpaperState] = useState<
     "idle" | "loading" | "ready" | "missing" | "error"
@@ -301,14 +303,19 @@ export default function Settings(): React.JSX.Element {
                         {appearance.liveWallpaper && (
                           <Tag color={liveActive ? "success" : "default"}>
                             {liveActive
-                              ? "正在顯示動態桌布"
+                              ? liveFps > 0
+                                ? `正在顯示動態桌布 · 實際 ${liveFps} FPS`
+                                : "正在顯示動態桌布"
                               : "未偵測到，使用靜態桌布"}
                           </Tag>
                         )}
                       </div>
                     </Form.Item>
                     {appearance.liveWallpaper && (
-                      <Form.Item label="動態桌布更新頻率">
+                      <Form.Item
+                        label="動態桌布更新頻率"
+                        extra="45、60 FPS 會使用較多 CPU；實際張數受擷取速度限制，可在上方看到目前的實際 FPS。"
+                      >
                         <Segmented<LiveFps>
                           value={appearance.liveFps}
                           options={liveFpsOptions.map((value) => ({

@@ -14,7 +14,7 @@ export interface AppearanceSettings {
   liveFps: LiveFps;
 }
 
-export const liveFpsOptions = [10, 20, 30] as const;
+export const liveFpsOptions = [10, 20, 30, 45, 60] as const;
 export type LiveFps = (typeof liveFpsOptions)[number];
 
 export const defaultAppearance: AppearanceSettings = {
