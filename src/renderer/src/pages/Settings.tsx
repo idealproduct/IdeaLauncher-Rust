@@ -415,6 +415,7 @@ export default function Settings(): React.JSX.Element {
                   />{" "}
                   自動更新（啟動時自動檢查新版本）
                 </p>
+                <br/>
                 <Button
                   loading={checkingUpdate}
                   onClick={() => {
