@@ -1,4 +1,5 @@
 import type { ExportResult, ShareSummary } from "../../shared/share";
+import type { ApplyResult, Look, SkinProfile } from "../../shared/skins";
 import type { SavesOverview, SavesProgress } from "../../shared/saves";
 import type { LauncherLog } from "../../shared/logs";
 import type { CrashDiagnosis, CrashFixAction } from "../../shared/crash";
@@ -203,6 +204,20 @@ declare global {
       openWorldBackups(instanceId: string): Promise<void>;
       cancelSaveJob(instanceId: string): Promise<void>;
       onSavesProgress(callback: (value: SavesProgress) => void): () => void;
+      /** `null` when nobody is signed in. */
+      getSkinProfile(): Promise<SkinProfile | null>;
+      getLooks(): Promise<Look[]>;
+      importSkin(): Promise<Look | null>;
+      saveCurrentSkin(): Promise<Look>;
+      updateLook(
+        payload: Pick<Look, "id" | "name" | "variant" | "cape">,
+      ): Promise<void>;
+      deleteLook(id: string): Promise<void>;
+      /** Changes the account's skin and cape. */
+      applyLook(payload: {
+        id: string;
+        accountId: string;
+      }): Promise<ApplyResult>;
       loginMicrosoft(): Promise<unknown>;
       getAccounts(): Promise<AccountSummary[]>;
       getSelectedAccount(): Promise<string | undefined>;

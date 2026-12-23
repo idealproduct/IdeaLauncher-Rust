@@ -34,6 +34,7 @@ aes-gcm.workspace = true
 rand.workspace = true
 urlencoding.workspace = true
 trash.workspace = true
+png.workspace = true
 hickory-resolver.workspace = true
 
 [target.'cfg(windows)'.dependencies]

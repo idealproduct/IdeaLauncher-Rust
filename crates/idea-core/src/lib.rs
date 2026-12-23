@@ -29,6 +29,7 @@ pub mod process;
 pub mod saves;
 pub mod server;
 pub mod shortcuts;
+pub mod skins;
 pub mod storage;
 pub mod util;
 pub mod version;

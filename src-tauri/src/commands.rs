@@ -17,6 +17,7 @@ use idea_core::launcher::{GlobalSettings, GpuAdapterSummary, InstanceProcessStat
 use idea_core::logs::{LauncherLog, LogLevel};
 use idea_core::content::share::{ExportResult, ShareSummary};
 use idea_core::saves::{CopyWorldPayload, RestorePayload, SavesOverview};
+use idea_core::skins::{ApplyLookPayload, ApplyResult, Look, LookView, SkinProfile, UpdateLookPayload};
 use idea_core::server::{ServerBinding, ServerStatus};
 use idea_core::shortcuts::{NewServerShortcut, ServerShortcut};
 use idea_core::Core;
@@ -525,6 +526,45 @@ pub async fn saves_open_backups(core: State<'_, Core>, instance_id: String) -> C
 #[tauri::command]
 pub fn saves_cancel(core: State<'_, Core>, instance_id: String) {
     core.instances.cancel_save_job(&instance_id);
+}
+
+// ---------------------------------------------------------------- skins --
+
+#[tauri::command]
+pub async fn skins_profile(core: State<'_, Core>) -> CmdResult<Option<SkinProfile>> {
+    core.skins.profile().await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn skins_looks(core: State<'_, Core>) -> CmdResult<Vec<LookView>> {
+    core.skins.looks().await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn skins_import(app: AppHandle, core: State<'_, Core>) -> CmdResult<Option<Look>> {
+    let picked = app.dialog().file().set_title("選擇皮膚圖片").add_filter("PNG 圖片", &["png"]).blocking_pick_file();
+    let Some(path) = picked.and_then(|p| p.into_path().ok()) else { return Ok(None) };
+    core.skins.import(&path).await.map(Some).map_err(err)
+}
+
+#[tauri::command]
+pub async fn skins_save_current(core: State<'_, Core>) -> CmdResult<Look> {
+    core.skins.save_current().await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn skins_update(core: State<'_, Core>, payload: UpdateLookPayload) -> CmdResult<()> {
+    core.skins.update(payload).await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn skins_delete(core: State<'_, Core>, id: String) -> CmdResult<()> {
+    core.skins.delete(&id).await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn skins_apply(core: State<'_, Core>, payload: ApplyLookPayload) -> CmdResult<ApplyResult> {
+    core.skins.apply(payload).await.map_err(err)
 }
 
 // --------------------------------------------------------------- groups --

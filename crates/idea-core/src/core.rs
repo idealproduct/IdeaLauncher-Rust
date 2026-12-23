@@ -6,6 +6,7 @@ use crate::events::SharedSink;
 use crate::instances::InstanceService;
 use crate::logs::Logs;
 use crate::paths::LauncherPaths;
+use crate::skins::SkinService;
 use std::sync::Arc;
 
 /// All launcher services wired together. Cheap to clone.
@@ -16,6 +17,7 @@ pub struct Core {
     pub accounts: AccountManager,
     pub instances: InstanceService,
     pub content: ContentService,
+    pub skins: SkinService,
 }
 
 impl Core {
@@ -26,7 +28,8 @@ impl Core {
         let accounts = AccountManager::new(paths.accounts(), microsoft, None);
         let instances = InstanceService::new(paths.clone(), logs.clone(), sink.clone(), accounts.clone());
         let content = ContentService::new(CurseForgeClient::new(publisher_key()).with_logs(logs.clone()), instances.clone(), sink, logs.clone());
+        let skins = SkinService::new(paths.data().join("skins"), accounts.clone(), logs.clone());
         logs.info("啟動器已啟動，本次日誌僅保留於記憶體", "啟動器");
-        Self { paths, logs, accounts, instances, content }
+        Self { paths, logs, accounts, instances, content, skins }
     }
 }

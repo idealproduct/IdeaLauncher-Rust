@@ -139,6 +139,14 @@ const api: Window["api"] = {
   cancelSaveJob: (instanceId) => call("saves_cancel", { instanceId }),
   onSavesProgress: (cb) => subscribe("saves:progress", cb),
 
+  getSkinProfile: () => call("skins_profile"),
+  getLooks: () => call("skins_looks"),
+  importSkin: () => call("skins_import"),
+  saveCurrentSkin: () => call("skins_save_current"),
+  updateLook: (payload) => call("skins_update", { payload }),
+  deleteLook: (id) => call("skins_delete", { id }),
+  applyLook: (payload) => call("skins_apply", { payload }),
+
   enqueuePack: (payload) => call("content_enqueue_pack", { payload }),
   getContentConfiguration: () => call("content_configured"),
   searchContent: (query) => call("content_search", { query }),

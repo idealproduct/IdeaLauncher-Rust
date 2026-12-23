@@ -37,5 +37,6 @@ rand = "0.8"
 urlencoding = "2"
 tempfile = "3"
 trash = "5"
+png = "0.18"
 hickory-resolver = { version = "0.25", default-features = false, features = ["system-config", "tokio"] }
 

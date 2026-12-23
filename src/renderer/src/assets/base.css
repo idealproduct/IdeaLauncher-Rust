@@ -292,3 +292,30 @@ html, body, #root { width: 100%; height: 100%; overflow: hidden; }
 .share-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 12px; }
 .share-files { max-height: 130px; margin: 6px 0 0; padding: 0; overflow-y: auto; list-style: none; font-size: 12px; }
 .share-files li { overflow-wrap: anywhere; }
+
+/* Skins and capes */
+.skins-page { display: grid; gap: 20px; }
+.skins-layout { display: grid; grid-template-columns: minmax(280px, 360px) 1fr; gap: 24px; align-items: start; }
+.skins-side { display: grid; gap: 28px; }
+.skins-side h2 { margin-bottom: 12px; font-size: 16px; }
+.skin-stage { display: grid; gap: 14px; padding: 18px; border: 1px solid #35515c; border-radius: 16px; background: #142b35; }
+.skin-stage-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.skin-stage-title strong { overflow-wrap: anywhere; }
+.skin-stage-title button { margin-left: auto; }
+.skin-viewer { display: grid; place-items: center; cursor: grab; touch-action: none; overflow: hidden; border-radius: 12px; }
+.skin-viewer:active { cursor: grabbing; }
+.skin-model, .skin-model b { position: relative; width: 0; height: 0; transform-style: preserve-3d; }
+.skin-model b { position: absolute; }
+.skin-model i { position: absolute; image-rendering: pixelated; background-repeat: no-repeat; }
+.look-grid, .cape-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+.look-grid > li, .cape-grid > li { padding: 12px; border: 1px solid #35515c; border-radius: 12px; background: #142b35; }
+.look-grid > li.selected { border-color: #75ddc7; }
+.look-grid button[aria-pressed] { display: grid; justify-items: center; gap: 6px; width: 100%; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; text-align: center; }
+.look-grid strong { overflow-wrap: anywhere; }
+.look-grid button > span:not(.ant-tag) { font-size: 12px; color: #9dbbc5; }
+.skin-front { width: 64px; height: 128px; image-rendering: pixelated; }
+.cape-grid > li { display: grid; justify-items: center; gap: 8px; font-size: 13px; text-align: center; }
+.cape-image { width: 60px; height: 96px; border-radius: 4px; background: #1d3b47 no-repeat -6px -6px / 384px 192px; image-rendering: pixelated; }
+.theme-glass .skin-stage, .theme-glass .look-grid > li, .theme-glass .cape-grid > li { background: var(--glass-surface-bg); backdrop-filter: var(--glass-blur-surface); border-color: var(--glass-border); }
+.theme-glass .look-grid > li.selected { border-color: #75ddc7; }
+@media (max-width: 850px) { .skins-layout { grid-template-columns: 1fr; } }

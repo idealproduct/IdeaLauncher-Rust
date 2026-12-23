@@ -9,6 +9,7 @@ import {
   CompassOutlined,
   DownloadOutlined,
   FileTextOutlined,
+  SkinOutlined,
 } from "@ant-design/icons";
 import type { MenuProps } from "antd";
 import {
@@ -31,6 +32,7 @@ import Instances from "./pages/Instances";
 import Settings from "./pages/Settings";
 import Discover from "./pages/Discover";
 import Downloads from "./pages/Downloads";
+import Skins from "./pages/Skins";
 import DownloadPrompt from "./components/DownloadPrompt";
 import UpdateChecker from "./components/UpdateChecker";
 import CrashDiagnosisModal from "./components/CrashDiagnosis";
@@ -88,6 +90,7 @@ const items: MenuProps["items"] = [
   },
   { key: "/discover", icon: <CompassOutlined />, label: "探索內容" },
   { key: "/downloads", icon: <DownloadOutlined />, label: "下載中心" },
+  { key: "/skins", icon: <SkinOutlined />, label: "造型" },
 ];
 
 const settingItems: MenuProps["items"] = [
@@ -420,6 +423,10 @@ const App: React.FC = () => {
             <Route path="/settings" element={<Settings />} />
             <Route path="/discover" element={<Discover />} />
             <Route path="/downloads" element={<Downloads />} />
+            <Route
+              path="/skins"
+              element={<Skins key={selectedAccount ?? ""} />}
+            />
           </Routes>
           <LogWindow />
           <DownloadPrompt tasks={downloads} />

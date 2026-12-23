@@ -16,6 +16,10 @@
   The code holds the platform ids itself, so no server is involved. Instances
   can also be exported as `.mrpack`. Accounts, servers, launch settings, worlds
   and game options are never included; mod settings only when chosen.
+- **Skins and capes**: the new "造型" page previews the account's skin and
+  capes in 3D, keeps a collection of looks (skin, arm model and cape) and puts
+  one on with a click. The skin being replaced is saved first. Only capes the
+  account owns can be chosen.
 - Modpack files of up to 2 GB can be imported (was 512 MB).
 
 ## 1.0.5 - 2026-12-20
