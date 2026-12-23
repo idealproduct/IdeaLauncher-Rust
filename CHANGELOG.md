@@ -1,6 +1,6 @@
 # IdeaLauncher Release Notes
 
-## Unreleased
+## 1.0.8 - 2026-12-24
 
 - **Modpack safety check**: importing a modpack compares its jars with
   published malware signatures (fractureiser, Stargazers fake mods) and lists
@@ -36,6 +36,8 @@
   version and downloads one only when there is none; a Java chosen by hand is
   kept. Minecraft 1.17 now runs on Java 17, because Java 16 can no longer be
   downloaded. Downloaded runtimes are checked against their published SHA-256.
+- **CurseForge**: requests that time out or fail for a moment are tried again,
+  and the reason is written to the log when they still fail.
 - Modpack files of up to 2 GB can be imported (was 512 MB).
 
 ## 1.0.5 - 2026-12-20
