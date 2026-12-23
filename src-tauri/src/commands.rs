@@ -17,6 +17,7 @@ use idea_core::launcher::{GlobalSettings, GpuAdapterSummary, InstanceProcessStat
 use idea_core::logs::{LauncherLog, LogLevel};
 use idea_core::content::share::{ExportResult, ShareSummary};
 use idea_core::saves::{CopyWorldPayload, RestorePayload, SavesOverview};
+use idea_core::worldmap::{BlockInfo, Bounds, WorldMapInfo};
 use idea_core::playtime::PlaytimeStats;
 use idea_core::screenshots::{Screenshot, ScreenshotRef};
 use idea_core::skins::{ApplyLookPayload, ApplyResult, Look, LookView, SkinProfile, UpdateLookPayload};
@@ -25,6 +26,7 @@ use idea_core::shortcuts::{NewServerShortcut, ServerShortcut};
 use idea_core::Core;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use tauri::ipc::Response;
 use tauri::{AppHandle, Manager, State};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
@@ -528,6 +530,74 @@ pub async fn saves_open_backups(core: State<'_, Core>, instance_id: String) -> C
 #[tauri::command]
 pub fn saves_cancel(core: State<'_, Core>, instance_id: String) {
     core.instances.cancel_save_job(&instance_id);
+}
+
+// ------------------------------------------------------------- world map --
+
+#[tauri::command]
+pub async fn world_map_open(core: State<'_, Core>, instance_id: String, folder: String) -> CmdResult<WorldMapInfo> {
+    core.world_maps.open(&instance_id, &folder).await.map_err(err)
+}
+
+#[tauri::command]
+pub fn world_map_close(core: State<'_, Core>, session: u64) {
+    core.world_maps.close(Some(session));
+}
+
+/// RGBA pixels of one region.
+#[tauri::command]
+pub async fn world_map_tile(
+    core: State<'_, Core>,
+    session: u64,
+    dimension: String,
+    x: i32,
+    z: i32,
+    step: u32,
+    cut: i32,
+) -> CmdResult<Response> {
+    core.world_maps
+        .with(session, move |world| world.tile(&dimension, x, z, step, cut))
+        .await
+        .map(Response::new)
+        .map_err(err)
+}
+
+/// 3D geometry of 4×4 chunks; the layout is described in `worldmap/mesh.rs`.
+#[tauri::command]
+#[allow(clippy::too_many_arguments)]
+pub async fn world_map_mesh(
+    core: State<'_, Core>,
+    session: u64,
+    dimension: String,
+    x: i32,
+    z: i32,
+    cut: i32,
+    bounds: [i32; 4],
+) -> CmdResult<Response> {
+    let [x0, z0, x1, z1] = bounds;
+    core.world_maps
+        .with(session, move |world| world.mesh(&dimension, x, z, cut, Bounds { x0, z0, x1, z1 }))
+        .await
+        .map(Response::new)
+        .map_err(err)
+}
+
+/// 16×16 RGBA pixels per texture, one after another.
+#[tauri::command]
+pub async fn world_map_textures(core: State<'_, Core>, session: u64, ids: Vec<u16>) -> CmdResult<Response> {
+    core.world_maps.with(session, move |world| Ok(world.textures(&ids))).await.map(Response::new).map_err(err)
+}
+
+#[tauri::command]
+pub async fn world_map_block(
+    core: State<'_, Core>,
+    session: u64,
+    dimension: String,
+    x: i32,
+    z: i32,
+    cut: i32,
+) -> CmdResult<Option<BlockInfo>> {
+    core.world_maps.with(session, move |world| world.block(&dimension, x, z, cut)).await.map_err(err)
 }
 
 // ---------------------------------------------------------------- skins --

@@ -138,6 +138,14 @@ const api: Window["api"] = {
   openWorldBackups: (instanceId) => call("saves_open_backups", { instanceId }),
   cancelSaveJob: (instanceId) => call("saves_cancel", { instanceId }),
   onSavesProgress: (cb) => subscribe("saves:progress", cb),
+  openWorldMap: (instanceId, folder) =>
+    call("world_map_open", { instanceId, folder }),
+  closeWorldMap: (session) => call("world_map_close", { session }),
+  getMapTile: (request) => call("world_map_tile", { ...request }),
+  getMapMesh: (request) => call("world_map_mesh", { ...request }),
+  getMapTextures: (session, ids) =>
+    call("world_map_textures", { session, ids }),
+  getMapBlock: (request) => call("world_map_block", { ...request }),
 
   getSkinProfile: () => call("skins_profile"),
   getLooks: () => call("skins_looks"),

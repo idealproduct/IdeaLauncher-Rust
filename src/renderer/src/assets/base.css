@@ -302,6 +302,18 @@ html, body, #root { width: 100%; height: 100%; overflow: hidden; }
 .skin-stage-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .skin-stage-title strong { overflow-wrap: anywhere; }
 .skin-stage-title button { margin-left: auto; }
+.world-map .ant-modal-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; max-height: none; overflow: visible; }
+.world-map-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.world-map-cut { display: flex; flex: 1; align-items: center; gap: 12px; min-width: 260px; font-size: 13px; white-space: nowrap; }
+.world-map-cut .ant-slider { flex: 1; }
+.terrain-stage { position: relative; height: calc(100vh - 220px); min-height: 260px; overflow: hidden; border-radius: 12px; background: #0c161d; }
+.terrain-opening { display: flex; align-items: center; justify-content: center; gap: 14px; }
+.terrain-canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+.terrain-canvas:active { cursor: grabbing; }
+.terrain-canvas:focus-visible { outline: 2px solid #72dfca; outline-offset: -2px; }
+.terrain-notice { position: absolute; top: 12px; left: 12px; right: 12px; }
+.terrain-status { position: absolute; left: 10px; bottom: 10px; display: flex; flex-wrap: wrap; gap: 6px; pointer-events: none; font-size: 12px; }
+.terrain-status span { padding: 4px 10px; border-radius: 8px; background: rgba(8, 16, 22, 0.78); color: #e6f0f3; }
 .skin-viewer { display: grid; place-items: center; cursor: grab; touch-action: none; overflow: hidden; border-radius: 12px; }
 .skin-viewer:active { cursor: grabbing; }
 .skin-model, .skin-model b { position: relative; width: 0; height: 0; transform-style: preserve-3d; }

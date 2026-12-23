@@ -36,6 +36,7 @@ pub mod storage;
 pub mod util;
 pub mod version;
 pub mod wallpaper_backdrop;
+pub mod worldmap;
 
 pub use anyhow::{anyhow, bail, Context, Error, Result};
 

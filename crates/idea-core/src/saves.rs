@@ -297,7 +297,7 @@ impl WorldLock {
     }
 }
 
-fn validate_folder(folder: &str) -> Result<()> {
+pub(crate) fn validate_folder(folder: &str) -> Result<()> {
     if folder.contains('/') || safe_relative_path(folder).is_err() {
         bail!("世界資料夾名稱不正確");
     }

@@ -11,6 +11,12 @@
   world up to a zip, restore it as a copy or in place of the current world
   (which is backed up first), and copy a world to another instance. Backups are
   kept in the data folder and survive deleting the instance.
+- **World terrain**: "查看地形" on a world shows its terrain without starting the
+  game, as a map from above or in 3D. Drag and zoom, switch dimensions, jump to
+  the player or the spawn point, and hide everything above a height to look
+  underground. Block textures come from the game and mods installed on this
+  computer. The world is only read, so it also works while the game is running.
+  Blocks without a usable texture are shown in a plain color.
 - **Share an instance**: "分享" on the instance page makes a share code that a
   friend pastes in Discover to get the same game, loader and content versions.
   The code holds the platform ids itself, so no server is involved. Instances

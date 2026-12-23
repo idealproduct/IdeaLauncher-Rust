@@ -6,6 +6,7 @@ import type {
   ScreenshotRef,
 } from "../../shared/journal";
 import type { SavesOverview, SavesProgress } from "../../shared/saves";
+import type { MapArea, MapBlock, WorldMapInfo } from "../../shared/worldmap";
 import type { LauncherLog } from "../../shared/logs";
 import type { CrashDiagnosis, CrashFixAction } from "../../shared/crash";
 import type {
@@ -209,6 +210,17 @@ declare global {
       openWorldBackups(instanceId: string): Promise<void>;
       cancelSaveJob(instanceId: string): Promise<void>;
       onSavesProgress(callback: (value: SavesProgress) => void): () => void;
+      /** Opens a world for reading only; closes the one opened before. */
+      openWorldMap(instanceId: string, folder: string): Promise<WorldMapInfo>;
+      closeWorldMap(session: number): Promise<void>;
+      /** RGBA pixels, `512 / step` squared. */
+      getMapTile(request: MapArea & { step: number }): Promise<ArrayBuffer>;
+      /** `x` and `z` count tiles of 64 blocks; bounds are x0, z0, x1, z1. */
+      getMapMesh(
+        request: MapArea & { bounds: [number, number, number, number] },
+      ): Promise<ArrayBuffer>;
+      getMapTextures(session: number, ids: number[]): Promise<ArrayBuffer>;
+      getMapBlock(request: MapArea): Promise<MapBlock | null>;
       /** `null` when nobody is signed in. */
       getSkinProfile(): Promise<SkinProfile | null>;
       getLooks(): Promise<Look[]>;

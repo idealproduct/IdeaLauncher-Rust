@@ -13,6 +13,7 @@ import {
   message,
 } from "antd";
 import {
+  CompassOutlined,
   CopyOutlined,
   FolderOpenOutlined,
   GlobalOutlined,
@@ -28,6 +29,7 @@ import {
   type World,
   type WorldBackup,
 } from "../../../shared/saves";
+import WorldMap from "./WorldMap";
 
 const errorText = (error: unknown): string =>
   error instanceof Error ? error.message : "存檔作業失敗";
@@ -57,6 +59,7 @@ export default function SavesManager({
   const [copying, setCopying] = useState<World>();
   const [targetId, setTargetId] = useState<string>();
   const [showOthers, setShowOthers] = useState(false);
+  const [viewing, setViewing] = useState<World>();
 
   const load = useCallback(async (): Promise<void> => {
     try {
@@ -237,6 +240,13 @@ export default function SavesManager({
               <div className="save-actions">
                 <Button
                   size="small"
+                  icon={<CompassOutlined />}
+                  onClick={() => setViewing(world)}
+                >
+                  查看地形
+                </Button>
+                <Button
+                  size="small"
                   type="primary"
                   icon={<SaveOutlined />}
                   disabled={disabled || world.inUse}
@@ -299,6 +309,14 @@ export default function SavesManager({
           <ul className="save-list">{others.map(renderBackup)}</ul>
         )}
       </section>
+
+      {viewing && (
+        <WorldMap
+          instanceId={instance.id}
+          world={viewing}
+          onClose={() => setViewing(undefined)}
+        />
+      )}
 
       <Modal
         title={`還原「${restoring?.worldName ?? ""}」`}
