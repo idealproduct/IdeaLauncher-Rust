@@ -141,6 +141,7 @@ const api: Window["api"] = {
   openWorldMap: (instanceId, folder) =>
     call("world_map_open", { instanceId, folder }),
   closeWorldMap: (session) => call("world_map_close", { session }),
+  getMapStart: (request) => call("world_map_start", { ...request }),
   getMapTile: (request) => call("world_map_tile", { ...request }),
   getMapMesh: (request) => call("world_map_mesh", { ...request }),
   getMapTextures: (session, ids) =>

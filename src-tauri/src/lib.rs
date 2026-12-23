@@ -161,6 +161,7 @@ pub fn run() {
             commands::saves_cancel,
             commands::world_map_open,
             commands::world_map_close,
+            commands::world_map_start,
             commands::world_map_tile,
             commands::world_map_mesh,
             commands::world_map_textures,

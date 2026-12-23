@@ -30,10 +30,13 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, RwLock};
+use std::time::{Duration, Instant};
 use tokio::sync::Semaphore;
 
 const MAX_LEVEL_DAT: u64 = 64 * 1024 * 1024;
 const CACHED_CHUNKS: usize = 640;
+/// How long to look for terrain in a dimension that is mostly empty.
+const START_SEARCH: Duration = Duration::from_secs(3);
 
 fn threads_per_job() -> usize {
     std::thread::available_parallelism().map_or(2, |n| n.get() / 6).clamp(1, 4)
@@ -417,6 +420,55 @@ impl WorldMap {
 
     pub fn textures(&self, ids: &[u16]) -> Vec<u8> {
         self.blocks.texture_pixels(ids)
+    }
+
+    /// A column with blocks in it, for dimensions without a player or a spawn
+    /// point. Mods often fill only a small part of the chunks they create.
+    pub fn start(&self, dimension: &str, cut: i32) -> Result<Option<[i32; 2]>> {
+        let dimension = &self.dimensions[self.dimension(dimension)?];
+        let until = Instant::now() + START_SEARCH;
+        let (mut looks, mut biomes) = (LookCache::new(&self.blocks), BiomeCache::new(self));
+        let distance = |[x, z]: [i32; 2], [to_x, to_z]: [i32; 2]| (x - to_x).pow(2) + (z - to_z).pow(2);
+        let mut regions = dimension.regions.clone();
+        // Twice the middle of the region, so that it stays a whole number.
+        regions.sort_by_key(|[x, z]| distance([x * 2 + 1, z * 2 + 1], [0, 0]));
+        for [rx, rz] in regions {
+            let Some(mut region) = Region::open(&dimension.directory, rx, rz) else { continue };
+            let mut chunks: Vec<[i32; 2]> = (0..1024)
+                .map(|index| [rx * 32 + index % 32, rz * 32 + index / 32])
+                .filter(|[cx, cz]| region.has(*cx, *cz))
+                .collect();
+            chunks.sort_by_key(|chunk| distance(*chunk, [0, 0]));
+            let mut found: Vec<([i32; 2], [i32; 2])> = vec![];
+            for [cx, cz] in chunks {
+                if self.is_closed() {
+                    bail!("地圖已關閉");
+                }
+                if Instant::now() > until {
+                    break;
+                }
+                // Once there is something, only its surroundings matter.
+                if found.first().is_some_and(|(first, _)| distance(*first, [cx, cz]) > 64) {
+                    continue;
+                }
+                let Some(chunk) = self.decode(&mut region, cx, cz) else { continue };
+                // From the middle outwards.
+                let column = (0..256).map(|i| ((8 + i % 16) % 16, (8 + i / 16) % 16)).find(|(x, z)| {
+                    let at = (*x as usize, *z as usize);
+                    flat::column(self, &chunk, at, cut, &mut looks, &mut biomes).is_some()
+                });
+                found.extend(column.map(|(x, z)| ([cx, cz], [cx * 16 + x, cz * 16 + z])));
+            }
+            if !found.is_empty() {
+                let count = found.len() as i32;
+                let middle = [0, 1].map(|axis| found.iter().map(|(chunk, _)| chunk[axis]).sum::<i32>() / count);
+                return Ok(found.iter().min_by_key(|(chunk, _)| distance(*chunk, middle)).map(|(_, column)| *column));
+            }
+            if Instant::now() > until {
+                break;
+            }
+        }
+        Ok(None)
     }
 
     pub fn block(&self, dimension: &str, x: i32, z: i32, cut: i32) -> Result<Option<BlockInfo>> {

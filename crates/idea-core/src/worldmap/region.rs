@@ -26,6 +26,12 @@ impl Region {
         Some(Self { file, len, path, header })
     }
 
+    /// Whether the chunk was ever saved; it can still be unfinished or empty.
+    pub fn has(&self, cx: i32, cz: i32) -> bool {
+        let slot = ((cz & 31) * 32 + (cx & 31)) as usize * 4;
+        self.header[slot..slot + 4] != [0; 4]
+    }
+
     /// Decompressed NBT of a chunk, by its absolute chunk position.
     pub fn read(&mut self, cx: i32, cz: i32) -> Result<Option<Vec<u8>>> {
         let slot = ((cz & 31) * 32 + (cx & 31)) as usize * 4;

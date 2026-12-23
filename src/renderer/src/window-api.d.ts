@@ -213,6 +213,10 @@ declare global {
       /** Opens a world for reading only; closes the one opened before. */
       openWorldMap(instanceId: string, folder: string): Promise<WorldMapInfo>;
       closeWorldMap(session: number): Promise<void>;
+      /** A place with terrain, or `null` when none was found. */
+      getMapStart(
+        request: Omit<MapArea, "x" | "z">,
+      ): Promise<[number, number] | null>;
       /** RGBA pixels, `512 / step` squared. */
       getMapTile(request: MapArea & { step: number }): Promise<ArrayBuffer>;
       /** `x` and `z` count tiles of 64 blocks; bounds are x0, z0, x1, z1. */

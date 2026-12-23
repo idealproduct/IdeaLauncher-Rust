@@ -17,15 +17,27 @@ const RANGES = [128, 256, 384, 512];
 const defaultCut = (dimension: MapDimension): number =>
   dimension.covered ? 90 : dimension.maxY;
 
-function start(dimension: MapDimension, markers: MapMarker[]): MapView {
+async function start(
+  session: number,
+  dimension: MapDimension,
+  markers: MapMarker[],
+): Promise<MapView & { empty?: boolean }> {
   const marker = markers.find((item) => item.dimension === dimension.id);
   if (marker) return { x: marker.x, z: marker.z, scale: 1 };
+  const found = await window.api
+    .getMapStart({
+      session,
+      dimension: dimension.id,
+      cut: defaultCut(dimension),
+    })
+    .catch(() => null);
+  if (found) return { x: found[0], z: found[1], scale: 1 };
   // The middle region of the list, so that something is on screen.
   const sorted = [...dimension.regions].sort(
     (a, b) => Math.hypot(...a) - Math.hypot(...b),
   );
   const [x, z] = sorted[0];
-  return { x: x * 512 + 256, z: z * 512 + 256, scale: 1 };
+  return { x: x * 512 + 256, z: z * 512 + 256, scale: 1, empty: true };
 }
 
 /** Terrain of a world from above and in 3D. Only reads the world. */
@@ -49,8 +61,23 @@ export default function WorldMap({
   const [revision, setRevision] = useState(0);
   const view = useRef<MapView>({ x: 0, z: 0, scale: 1 });
 
-  const show = (next: MapDimension, markers: MapMarker[]): void => {
-    view.current = start(next, markers);
+  /** The dimension being opened; the latest choice wins. */
+  const pending = useRef<MapDimension>(undefined);
+  const [switching, setSwitching] = useState(false);
+  const [empty, setEmpty] = useState(false);
+
+  const show = async (
+    session: number,
+    next: MapDimension,
+    markers: MapMarker[],
+  ): Promise<void> => {
+    pending.current = next;
+    setSwitching(true);
+    const place = await start(session, next, markers);
+    if (pending.current !== next) return;
+    setSwitching(false);
+    view.current = { x: place.x, z: place.z, scale: place.scale };
+    setEmpty(!!place.empty);
     setCut(defaultCut(next));
     setSlider(defaultCut(next));
     setDimension(next);
@@ -61,16 +88,17 @@ export default function WorldMap({
     let session: number | undefined;
     window.api
       .openWorldMap(instanceId, world.folder)
-      .then((value) => {
+      .then(async (value) => {
         session = value.session;
         if (!active) return void window.api.closeWorldMap(session);
         const player = value.markers.find((item) => item.kind === "player");
-        show(
+        await show(
+          value.session,
           value.dimensions.find((item) => item.id === player?.dimension) ??
             value.dimensions[0],
           value.markers,
         );
-        setInfo(value);
+        if (active) setInfo(value);
       })
       .catch((reason) => {
         if (active) {
@@ -118,9 +146,11 @@ export default function WorldMap({
             <Select
               aria-label="維度"
               value={dimension.id}
+              loading={switching}
               popupMatchSelectWidth={false}
               onChange={(id) =>
-                show(
+                void show(
+                  info.session,
                   info.dimensions.find((item) => item.id === id)!,
                   info.markers,
                 )
@@ -170,6 +200,13 @@ export default function WorldMap({
               showIcon
               type="info"
               title="找不到這個版本的遊戲檔，方塊會以單色顯示。啟動過一次實例後就會有材質。"
+            />
+          )}
+          {empty && (
+            <Alert
+              showIcon
+              type="info"
+              title="在這個維度找不到方塊，可能是空的維度"
             />
           )}
           {mode === "flat" ? (

@@ -544,6 +544,17 @@ pub fn world_map_close(core: State<'_, Core>, session: u64) {
     core.world_maps.close(Some(session));
 }
 
+/// Where to start looking in a dimension without a player or spawn point.
+#[tauri::command]
+pub async fn world_map_start(
+    core: State<'_, Core>,
+    session: u64,
+    dimension: String,
+    cut: i32,
+) -> CmdResult<Option<[i32; 2]>> {
+    core.world_maps.with(session, move |world| world.start(&dimension, cut)).await.map_err(err)
+}
+
 /// RGBA pixels of one region.
 #[tauri::command]
 pub async fn world_map_tile(

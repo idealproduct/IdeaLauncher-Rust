@@ -239,6 +239,11 @@ fn shows_modern_worlds_with_water_and_unfinished_chunks() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().join("world");
     let state = |name: &str| Out::Map(vec![("Name", Out::Text(name.into()))]);
+    let empty = || {
+        let air = Out::Map(vec![("palette", Out::List(vec![state("minecraft:air")]))]);
+        let section = Out::Map(vec![("Y", Out::Byte(0)), ("block_states", air)]);
+        Out::Map(vec![("Status", Out::Text("minecraft:full".into())), ("sections", Out::List(vec![section]))]).document()
+    };
     let chunk = |status: &str| {
         // y = -64..-57 stone, then 8 layers of water.
         let data: Vec<u64> = (0..256).map(|long| if long < 128 { 0 } else { 0x1111_1111_1111_1111 }).collect();
@@ -264,9 +269,15 @@ fn shows_modern_worlds_with_water_and_unfinished_chunks() {
     let region = root.join("dimensions/minecraft/overworld/region/r.0.0.mca");
     write_region(&region, &[(0, 0, chunk("minecraft:full")), (1, 0, chunk("minecraft:noise"))]);
     write_region(&root.join("dimensions/mod/deep/cave/region/r.0.0.mca"), &[(0, 0, chunk("full"))]);
+    let arena = root.join("dimensions/mod/arena/region");
+    write_region(&arena.join("r.0.0.mca"), &[(0, 0, empty()), (1, 1, chunk("minecraft:noise"))]);
+    write_region(
+        &arena.join("r.1.0.mca"),
+        &[(0, 0, empty()), (4, 7, chunk("full")), (5, 7, chunk("full")), (6, 7, chunk("full"))],
+    );
     let world = WorldMap::open(&root, dir.path(), &dir.path().join("missing.jar"), "26.2").unwrap();
     let info = world.info(1);
-    assert_eq!(info.dimensions[1].id, "mod:deep/cave");
+    assert_eq!(info.dimensions[2].id, "mod:deep/cave");
     assert_eq!((info.dimensions[0].min_y, info.dimensions[0].max_y), (-64, -32));
     assert!(!info.has_textures);
     let tile = world.tile("minecraft:overworld", 0, 0, 1, 400).unwrap();
@@ -277,6 +288,11 @@ fn shows_modern_worlds_with_water_and_unfinished_chunks() {
     assert_eq!((block.y, block.block.as_str(), block.biome.as_str()), (-49, "minecraft:water", "mod:sea"));
     // Stone: top and four cut sides. Water: top, and sides whose upper row is lower.
     assert_eq!(quads(&world.mesh("minecraft:overworld", 0, 0, 400, EVERYWHERE).unwrap()), (5, 9));
+    // Nothing but air or unfinished chunks around the origin.
+    let start = |id: &str, cut| world.start(id, cut).unwrap();
+    assert_eq!(start("minecraft:overworld", 400), Some([8, 8]));
+    assert_eq!(start("minecraft:overworld", -65), None);
+    assert_eq!(start("mod:arena", 400), Some([32 * 16 + 5 * 16 + 8, 7 * 16 + 8]));
     world.closed.store(true, Ordering::Relaxed);
     assert!(world.tile("minecraft:overworld", 0, 0, 1, 400).is_err());
 }
@@ -317,9 +333,10 @@ fn real_world() {
         let cut = if dimension.covered { 90 } else { 9999 };
         let marker = info.markers.iter().find(|m| m.dimension == dimension.id);
         let (x, z) = marker.map_or_else(
-            || (dimension.regions[0][0] * 512 + 256, dimension.regions[0][1] * 512 + 256),
+            || world.start(&dimension.id, cut).unwrap().map_or((0, 0), |[x, z]| (x, z)),
             |m| (m.x as i32, m.z as i32),
         );
+        println!("  at {x} {z}");
         let time = std::time::Instant::now();
         let tile = world.tile(&dimension.id, x >> 9, z >> 9, 1, cut).unwrap();
         println!("  tile {:?}", time.elapsed());
