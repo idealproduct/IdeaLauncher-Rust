@@ -26,6 +26,7 @@ pub mod launcher;
 pub mod logs;
 pub mod paths;
 pub mod process;
+pub mod saves;
 pub mod server;
 pub mod shortcuts;
 pub mod storage;

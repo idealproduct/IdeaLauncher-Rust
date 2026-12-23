@@ -1,3 +1,4 @@
+import type { SavesOverview, SavesProgress } from "../../shared/saves";
 import type { LauncherLog } from "../../shared/logs";
 import type { CrashDiagnosis, CrashFixAction } from "../../shared/crash";
 import type {
@@ -175,6 +176,25 @@ declare global {
         name: string;
         acceptRisk?: boolean;
       }): Promise<{ taskId: string }>;
+      getSaves(instanceId: string): Promise<SavesOverview>;
+      /** Resolves to the file name of the new zip. */
+      backupWorld(instanceId: string, folder: string): Promise<string>;
+      /** Restores and copies resolve to the folder the world went to. */
+      restoreWorld(payload: {
+        instanceId: string;
+        backupId: string;
+        replace: boolean;
+      }): Promise<string>;
+      importWorld(instanceId: string): Promise<string | null>;
+      copyWorld(payload: {
+        instanceId: string;
+        folder: string;
+        targetId: string;
+      }): Promise<string>;
+      deleteWorldBackup(instanceId: string, backupId: string): Promise<void>;
+      openWorldBackups(instanceId: string): Promise<void>;
+      cancelSaveJob(instanceId: string): Promise<void>;
+      onSavesProgress(callback: (value: SavesProgress) => void): () => void;
       loginMicrosoft(): Promise<unknown>;
       getAccounts(): Promise<AccountSummary[]>;
       getSelectedAccount(): Promise<string | undefined>;

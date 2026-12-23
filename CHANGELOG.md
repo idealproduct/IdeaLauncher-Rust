@@ -7,6 +7,10 @@
   files that are not on CurseForge or Modrinth. Downloaded files are checked
   again before they are installed, and the install waits for a decision when
   something looks wrong. A clean result is not a guarantee.
+- **Worlds**: each instance has a "存檔" tab that lists its worlds. Back a
+  world up to a zip, restore it as a copy or in place of the current world
+  (which is backed up first), and copy a world to another instance. Backups are
+  kept in the data folder and survive deleting the instance.
 
 ## 1.0.5 - 2026-12-20
 

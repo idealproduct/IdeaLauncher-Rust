@@ -329,6 +329,7 @@ pub struct InstanceService {
     output: Arc<Mutex<std::collections::HashMap<String, std::collections::VecDeque<String>>>>,
     pub(crate) groups_lock: Arc<tokio::sync::Mutex<()>>,
     pub(crate) shortcuts_lock: Arc<tokio::sync::Mutex<()>>,
+    pub(crate) save_jobs: crate::saves::SaveJobs,
 }
 
 impl InstanceService {
@@ -348,7 +349,7 @@ impl InstanceService {
             emit(state_sink.as_ref(), names::PROCESS_STATE, &state);
         }));
         let settings = Arc::new(GlobalSettingsStore::new(paths.global_settings()));
-        Self { paths, logs, sink, processes, accounts, settings, content_locks: Arc::default(), output: Arc::default(), groups_lock: Arc::default(), shortcuts_lock: Arc::default() }
+        Self { paths, logs, sink, processes, accounts, settings, content_locks: Arc::default(), output: Arc::default(), groups_lock: Arc::default(), shortcuts_lock: Arc::default(), save_jobs: Default::default() }
     }
 
     pub fn minecraft_root(&self) -> PathBuf {
@@ -540,7 +541,7 @@ impl InstanceService {
         result
     }
 
-    fn is_locked(&self, id: &str) -> bool {
+    pub(crate) fn is_locked(&self, id: &str) -> bool {
         self.content_locks.lock().unwrap().contains(id)
     }
 

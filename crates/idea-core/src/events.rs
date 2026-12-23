@@ -8,6 +8,7 @@ pub mod names {
     pub const DOWNLOADS_CHANGED: &str = "downloads:changed";
     pub const PROCESS_STATE: &str = "instance-process-state";
     pub const INSTALL_PROGRESS: &str = "install-progress";
+    pub const SAVES_PROGRESS: &str = "saves:progress";
     pub const INSTANCE_LOG: &str = "instance-log";
 }
 

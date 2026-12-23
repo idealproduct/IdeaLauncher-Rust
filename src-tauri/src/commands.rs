@@ -15,6 +15,7 @@ use idea_core::content::types::*;
 use idea_core::instances::{InstanceSummary, UpdateInstancePayload};
 use idea_core::launcher::{GlobalSettings, GpuAdapterSummary, InstanceProcessState, Loader};
 use idea_core::logs::{LauncherLog, LogLevel};
+use idea_core::saves::{CopyWorldPayload, RestorePayload, SavesOverview};
 use idea_core::server::{ServerBinding, ServerStatus};
 use idea_core::shortcuts::{NewServerShortcut, ServerShortcut};
 use idea_core::Core;
@@ -441,6 +442,56 @@ pub struct ImportPayload {
 #[tauri::command]
 pub async fn content_import_pack(core: State<'_, Core>, payload: ImportPayload) -> CmdResult<TaskRef> {
     core.content.import_pack(&payload.token, &payload.name, payload.accept_risk).await.map_err(err)
+}
+
+// ---------------------------------------------------------------- saves --
+
+#[tauri::command]
+pub async fn saves_list(core: State<'_, Core>, instance_id: String) -> CmdResult<SavesOverview> {
+    core.instances.saves(&instance_id).await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn saves_backup(core: State<'_, Core>, instance_id: String, folder: String) -> CmdResult<String> {
+    core.instances.backup_world(&instance_id, &folder).await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn saves_restore(core: State<'_, Core>, payload: RestorePayload) -> CmdResult<String> {
+    core.instances.restore_world(payload).await.map_err(err)
+}
+
+/// Lets the user pick a zip and adds its world as a new one.
+#[tauri::command]
+pub async fn saves_import(app: AppHandle, core: State<'_, Core>, instance_id: String) -> CmdResult<Option<String>> {
+    let picked = app
+        .dialog()
+        .file()
+        .set_title("選擇世界的 zip 檔")
+        .add_filter("世界備份", &["zip"])
+        .blocking_pick_file();
+    let Some(path) = picked.and_then(|p| p.into_path().ok()) else { return Ok(None) };
+    core.instances.restore_archive(&instance_id, path, false).await.map(Some).map_err(err)
+}
+
+#[tauri::command]
+pub async fn saves_copy(core: State<'_, Core>, payload: CopyWorldPayload) -> CmdResult<String> {
+    core.instances.copy_world(payload).await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn saves_delete_backup(core: State<'_, Core>, instance_id: String, backup_id: String) -> CmdResult<()> {
+    core.instances.delete_backup(&instance_id, &backup_id).await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn saves_open_backups(core: State<'_, Core>, instance_id: String) -> CmdResult<()> {
+    core.instances.open_backups(&instance_id).await.map_err(err)
+}
+
+#[tauri::command]
+pub fn saves_cancel(core: State<'_, Core>, instance_id: String) {
+    core.instances.cancel_save_job(&instance_id);
 }
 
 // --------------------------------------------------------------- groups --

@@ -122,6 +122,18 @@ const api: Window["api"] = {
   onStorageProgress: (cb) => subscribe("storage:progress", cb),
   restartApp: () => call("app_restart"),
 
+  getSaves: (instanceId) => call("saves_list", { instanceId }),
+  backupWorld: (instanceId, folder) =>
+    call("saves_backup", { instanceId, folder }),
+  restoreWorld: (payload) => call("saves_restore", { payload }),
+  importWorld: (instanceId) => call("saves_import", { instanceId }),
+  copyWorld: (payload) => call("saves_copy", { payload }),
+  deleteWorldBackup: (instanceId, backupId) =>
+    call("saves_delete_backup", { instanceId, backupId }),
+  openWorldBackups: (instanceId) => call("saves_open_backups", { instanceId }),
+  cancelSaveJob: (instanceId) => call("saves_cancel", { instanceId }),
+  onSavesProgress: (cb) => subscribe("saves:progress", cb),
+
   enqueuePack: (payload) => call("content_enqueue_pack", { payload }),
   getContentConfiguration: () => call("content_configured"),
   searchContent: (query) => call("content_search", { query }),

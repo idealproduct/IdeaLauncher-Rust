@@ -30,6 +30,7 @@ import {
 } from "antd";
 import ContentManager from "../components/ContentManager";
 import ImportInstancesModal from "../components/ImportInstancesModal";
+import SavesManager from "../components/SavesManager";
 import ServerShortcut from "../components/ServerShortcut";
 import type { MinecraftVersion } from "../window-api";
 import LaunchSettingsFields from "../components/LaunchSettingsFields";
@@ -1031,6 +1032,18 @@ export default function Instances(): React.JSX.Element {
                         ),
                       );
                     }}
+                  />
+                ),
+              },
+              {
+                key: "saves",
+                label: "存檔",
+                children: (
+                  <SavesManager
+                    key={selectedInstance.id}
+                    instance={selectedInstance}
+                    instances={instances}
+                    locked={isProcessActive(processStates[selectedInstance.id])}
                   />
                 ),
               },
