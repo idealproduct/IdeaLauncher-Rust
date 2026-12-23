@@ -143,6 +143,24 @@ export interface GpuAdapterSummary {
   subsysId: string;
 }
 
+export interface JavaInstall {
+  path: string;
+  major: number;
+  version: string;
+  vendor: string;
+  arch: string;
+  jdk: boolean;
+  source: string;
+  /** Runs natively on this computer; others are never picked automatically. */
+  native: boolean;
+}
+
+export interface JavaScan {
+  installs: JavaInstall[];
+  /** Automatic choice per version the instances need; no path = download. */
+  picks: { major: number; path: string | null }[];
+}
+
 export interface InstanceProcessState {
   instanceId: string;
   status: "starting" | "running" | "stopping" | "exited" | "failed";

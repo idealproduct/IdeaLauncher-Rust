@@ -712,6 +712,30 @@ impl InstanceService {
         Ok(())
     }
 
+    // --------------------------------------------------------------- java --
+
+    /// The installed Java runtimes and which one each instance's version gets.
+    pub async fn java_scan(&self) -> Result<crate::java_scan::JavaScan> {
+        let instances = self.list().await;
+        let global = self.settings.read().await?;
+        let manual: Vec<PathBuf> = instances
+            .iter()
+            .filter_map(|i| i.java_path_override.as_deref())
+            .chain(global.launch.java_path_override.as_deref())
+            .map(|p| PathBuf::from(p.trim()))
+            .collect();
+        let installs = crate::java_scan::scan(&self.minecraft_root(), &manual).await;
+        let majors: std::collections::BTreeSet<u32> = instances.iter().map(|i| i.java_major_version).collect();
+        let picks = majors
+            .into_iter()
+            .map(|major| crate::java_scan::JavaPick {
+                major,
+                path: crate::java_scan::ranked(&installs, major).first().map(|i| i.path.clone()),
+            })
+            .collect();
+        Ok(crate::java_scan::JavaScan { installs, picks })
+    }
+
     // ------------------------------------------------------------- launch --
 
     async fn resolve_java(&self, instance: &InstanceRecord, settings: &LaunchSettings) -> Result<PathBuf> {
@@ -720,8 +744,13 @@ impl InstanceService {
             if !java.is_file() {
                 bail!("Java 路徑不存在：{path}");
             }
-            if crate::java::java_major_version(&java).await != Some(instance.java_major_version) {
-                bail!("Java 路徑版本不符，需要 Java {}", instance.java_major_version);
+            let required = instance.java_major_version;
+            match crate::java::java_major_version(&java).await {
+                Some(major) if crate::java_scan::is_compatible(required, major) => {}
+                Some(major) => bail!(
+                    "指定的 Java 是 {major} 版，但這個實例需要 Java {required}。請到設定的「Java 執行環境」改選 Java {required} 或「自動選擇」：{path}"
+                ),
+                None => bail!("指定的 Java 無法執行，請到設定的「Java 執行環境」重新選擇：{path}"),
             }
             return Ok(java);
         }

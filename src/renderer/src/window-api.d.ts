@@ -30,6 +30,8 @@ import type {
   InstanceGroup,
   InstanceSummary,
   InstanceProcessState,
+  JavaInstall,
+  JavaScan,
   NewServerShortcut,
   ServerBinding,
   ServerShortcut,
@@ -257,6 +259,9 @@ declare global {
         error?: string;
       }>;
       getGpuAdapters(): Promise<GpuAdapterSummary[]>;
+      scanJava(): Promise<JavaScan>;
+      /** Asks for a Java executable; null when the dialog is dismissed. */
+      chooseJava(): Promise<JavaInstall | null>;
       /** Truly transparent mode: show only the wallpaper (no icons, no other windows) behind the launcher. */
       setClearMode(enabled: boolean): Promise<void>;
       /** 真透明: brightness (0–255 luma grid) of the wallpaper behind the window; null when minimised. */

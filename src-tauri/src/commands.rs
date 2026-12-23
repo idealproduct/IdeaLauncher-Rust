@@ -13,6 +13,7 @@ use idea_core::import::{ImportLauncher, ImportLocation, ImportScan};
 use idea_core::integrity::VerifyReport;
 use idea_core::content::types::*;
 use idea_core::instances::{InstanceSummary, UpdateInstancePayload};
+use idea_core::java_scan::{JavaInstall, JavaScan};
 use idea_core::launcher::{GlobalSettings, GpuAdapterSummary, InstanceProcessState, Loader};
 use idea_core::logs::{LauncherLog, LogLevel};
 use idea_core::content::share::{ExportResult, ShareSummary};
@@ -121,6 +122,32 @@ pub async fn get_minecraft_versions(core: State<'_, Core>) -> CmdResult<Value> {
 #[tauri::command]
 pub async fn get_gpus() -> Vec<GpuAdapterSummary> {
     idea_core::gpu::gpu_adapters().await
+}
+
+#[tauri::command]
+pub async fn java_scan(core: State<'_, Core>) -> CmdResult<JavaScan> {
+    core.instances.java_scan().await.map_err(err)
+}
+
+/// Lets the user pick a Java executable that the scan did not find.
+#[tauri::command]
+pub async fn java_choose(app: AppHandle) -> CmdResult<Option<JavaInstall>> {
+    let mut dialog = app.dialog().file().set_title("選擇 bin 資料夾裡的 java.exe");
+    if cfg!(windows) {
+        dialog = dialog.add_filter("Java", &["exe"]);
+    }
+    let Some(mut path) = dialog.blocking_pick_file().and_then(|p| p.into_path().ok()) else { return Ok(None) };
+    let name = path.file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default();
+    match name.as_str() {
+        "java.exe" | "java" => {}
+        // The console-less twin; its output cannot be read.
+        "javaw.exe" => path.set_file_name("java.exe"),
+        _ => return Err("請選擇 Java 安裝位置的 bin 資料夾裡的 java.exe".into()),
+    }
+    match idea_core::java_scan::probe(&path, "手動指定").await {
+        Some(install) => Ok(Some(install)),
+        None => Err("這個 Java 無法執行，請選擇其他的 Java".into()),
+    }
 }
 
 // ----------------------------------------------------------- appearance --

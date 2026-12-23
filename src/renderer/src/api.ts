@@ -43,6 +43,8 @@ const api: Window["api"] = {
 
   getMinecraftVersions: () => call("get_minecraft_versions"),
   getGpuAdapters: () => call("get_gpus"),
+  scanJava: () => call("java_scan"),
+  chooseJava: () => call("java_choose"),
   getBackdropLuma: (cols) =>
     call("appearance_backdrop_luma", { cols: cols ?? null }),
   setClearMode: (enabled) =>

@@ -105,6 +105,8 @@ pub fn run() {
             commands::auth_logout,
             commands::get_minecraft_versions,
             commands::get_gpus,
+            commands::java_scan,
+            commands::java_choose,
             commands::appearance_set_clear_mode,
             commands::appearance_backdrop_luma,
             commands::get_instances,

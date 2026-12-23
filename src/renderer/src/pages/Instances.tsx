@@ -971,6 +971,7 @@ export default function Instances(): React.JSX.Element {
                             setEditingGpuAdapter(value.gpuAdapter);
                           }}
                           adapters={gpuAdapters}
+                          javaMajorVersion={selectedInstance.javaMajorVersion}
                           global={globalSettings}
                           inherited={inheritedSettings}
                           onInheritedChange={setInheritedSettings}

@@ -21,6 +21,7 @@ pub mod installer;
 pub mod integrity;
 pub mod instances;
 pub mod java;
+pub mod java_scan;
 pub mod launch;
 pub mod launcher;
 pub mod logs;

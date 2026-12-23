@@ -1,4 +1,5 @@
 import { Checkbox, Form, Input, InputNumber, Select, Tag } from "antd";
+import JavaSettings from "./JavaSettings";
 import type {
   GlobalSettings,
   GpuAdapterSummary,
@@ -16,6 +17,8 @@ interface Props {
   forced?: SettingKey[];
   onForcedChange?: (keys: SettingKey[]) => void;
   disabled?: boolean;
+  /** Java version the edited instance needs. */
+  javaMajorVersion?: number;
 }
 
 export default function LaunchSettingsFields(props: Props): React.JSX.Element {
@@ -29,6 +32,7 @@ export default function LaunchSettingsFields(props: Props): React.JSX.Element {
     forced = [],
     onForcedChange,
     disabled = false,
+    javaMajorVersion,
   } = props;
   const isForced = (key: SettingKey): boolean =>
     !!global?.forcedSettings.includes(key);
@@ -145,19 +149,13 @@ export default function LaunchSettingsFields(props: Props): React.JSX.Element {
       <section className="launch-setting-section">
         <h3>Java 執行環境</h3>
         {sourceControl("javaPathOverride")}
-        <Form.Item
-          label="Java 路徑"
-          extra="留空會依 Minecraft 版本自動尋找 Java。自訂路徑仍須符合該遊戲所需的 Java 版本。"
-        >
-          <Input
-            value={current("javaPathOverride").javaPathOverride ?? ""}
-            disabled={disabled || usesGlobal("javaPathOverride")}
-            onChange={(event) =>
-              update({ javaPathOverride: event.target.value })
-            }
-            placeholder="自動選擇相容的 Java"
-          />
-        </Form.Item>
+        <JavaSettings
+          value={current("javaPathOverride").javaPathOverride ?? ""}
+          disabled={disabled || usesGlobal("javaPathOverride")}
+          onChange={(path) => update({ javaPathOverride: path || undefined })}
+          required={javaMajorVersion}
+          forced={forced.includes("javaPathOverride")}
+        />
       </section>
       <section className="launch-setting-section">
         <h3>JVM 參數</h3>

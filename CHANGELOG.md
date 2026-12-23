@@ -30,6 +30,12 @@
   per instance and per day, and the screenshots of all instances. Time keeps
   counting when the launcher closes before the game. Everything stays on this
   computer. Time played before this version is not known.
+- **Java detection**: the Java setting lists the Java versions installed on this
+  computer, including those of IDEs and other launchers, instead of asking for a
+  path. "自動選擇" gives each instance the installed Java that fits its Minecraft
+  version and downloads one only when there is none; a Java chosen by hand is
+  kept. Minecraft 1.17 now runs on Java 17, because Java 16 can no longer be
+  downloaded. Downloaded runtimes are checked against their published SHA-256.
 - Modpack files of up to 2 GB can be imported (was 512 MB).
 
 ## 1.0.5 - 2026-12-20
