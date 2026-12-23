@@ -25,7 +25,7 @@ impl Core {
         let microsoft = Arc::new(MicrosoftAuth::new(paths.microsoft_tokens()));
         let accounts = AccountManager::new(paths.accounts(), microsoft, None);
         let instances = InstanceService::new(paths.clone(), logs.clone(), sink.clone(), accounts.clone());
-        let content = ContentService::new(CurseForgeClient::new(publisher_key()), instances.clone(), sink, logs.clone());
+        let content = ContentService::new(CurseForgeClient::new(publisher_key()).with_logs(logs.clone()), instances.clone(), sink, logs.clone());
         logs.info("啟動器已啟動，本次日誌僅保留於記憶體", "啟動器");
         Self { paths, logs, accounts, instances, content }
     }

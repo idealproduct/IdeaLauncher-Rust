@@ -2,6 +2,7 @@
 
 use super::types::*;
 use crate::launcher::Loader;
+use crate::logs::Logs;
 use crate::util::ExpectedHash;
 use anyhow::{anyhow, bail, Result};
 use serde::Deserialize;
@@ -99,11 +100,110 @@ struct RawLinks {
 #[derive(Clone)]
 pub struct CurseForgeClient {
     key: String,
+    logs: Option<Logs>,
+}
+
+struct RetryPolicy {
+    /// Limit for one attempt, including reading the body.
+    timeout: Duration,
+    /// Waits before the second and later attempts.
+    delays: &'static [Duration],
+    /// Longest `Retry-After` worth waiting for while the user watches.
+    max_retry_after: Duration,
+}
+
+const RETRY: RetryPolicy = RetryPolicy {
+    timeout: Duration::from_secs(15),
+    delays: &[Duration::from_secs(1), Duration::from_secs(2)],
+    max_retry_after: Duration::from_secs(10),
+};
+
+fn error_chain(error: &(dyn std::error::Error + 'static)) -> String {
+    let mut text = error.to_string();
+    let mut source = error.source();
+    while let Some(inner) = source {
+        text.push_str(&format!(": {inner}"));
+        source = inner.source();
+    }
+    text
+}
+
+/// Sends an API request and returns the body. Timeouts, broken connections,
+/// 429 and 5xx are retried; other refusals (such as 401/403) are final.
+/// `log` receives the actual cause of every failed attempt, without the query.
+async fn fetch_with_retry(url: url::Url, key: &str, policy: &RetryPolicy, log: impl Fn(String)) -> Result<Vec<u8>> {
+    let path = url.path().to_string();
+    let attempts = policy.delays.len() + 1;
+    let mut attempt = 0;
+    loop {
+        let started = std::time::Instant::now();
+        let result = async {
+            let response = crate::http::no_redirect_client()
+                .get(url.clone())
+                .header("x-api-key", key)
+                .header("Accept", "application/json")
+                .timeout(policy.timeout)
+                .send()
+                .await?;
+            let status = response.status();
+            let retry_after = response
+                .headers()
+                .get("retry-after")
+                .and_then(|v| v.to_str().ok())
+                .and_then(|v| v.trim().parse::<u64>().ok())
+                .map(Duration::from_secs);
+            let body = if status.is_success() { response.bytes().await?.to_vec() } else { vec![] };
+            Ok::<_, reqwest::Error>((status, retry_after, body))
+        }
+        .await;
+        let mut wait = policy.delays.get(attempt).copied();
+        attempt += 1;
+        let (cause, failure) = match result {
+            Ok((status, _, body)) if status.is_success() => return Ok(body),
+            Ok((status, retry_after, _)) => {
+                let status = status.as_u16();
+                let message = match status {
+                    401 | 403 => "CurseForge API Key 無效或未獲存取權限".to_string(),
+                    429 => "CurseForge 請求過於頻繁，請稍後重試".to_string(),
+                    _ => format!("CurseForge 請求失敗（HTTP {status}）"),
+                };
+                if status != 429 && status < 500 {
+                    wait = None;
+                } else if let Some(after) = retry_after {
+                    wait = wait.map(|w| w.max(after)).filter(|w| *w <= policy.max_retry_after);
+                }
+                let after = retry_after.map(|a| format!("，Retry-After {} 秒", a.as_secs())).unwrap_or_default();
+                (format!("HTTP {status}{after}"), message)
+            }
+            Err(error) => {
+                let (kind, message) = if error.is_timeout() {
+                    ("逾時", "CurseForge 回應逾時，請稍後重試")
+                } else if error.is_connect() {
+                    ("無法連線", "無法連線至 CurseForge，請檢查網路後重試")
+                } else {
+                    ("連線中斷", "與 CurseForge 的連線中斷，請稍後重試")
+                };
+                (format!("{kind}：{}", error_chain(&error.without_url())), message.to_string())
+            }
+        };
+        let next = wait.map(|w| format!("，{} 秒後重試", w.as_secs())).unwrap_or_default();
+        log(format!("{path} 第 {attempt}/{attempts} 次請求失敗（{} ms）{cause}{next}", started.elapsed().as_millis()));
+        match wait {
+            Some(wait) => tokio::time::sleep(wait).await,
+            None => bail!(failure),
+        }
+    }
 }
 
 impl CurseForgeClient {
     pub fn new(key: String) -> Self {
-        Self { key }
+        Self { key, logs: None }
+    }
+
+    /// Records the cause of failed requests in the launcher log.
+    pub fn with_logs(mut self, logs: Logs) -> Self {
+        self.logs = Some(logs);
+        self
     }
 
     pub fn configured(&self) -> bool {
@@ -120,23 +220,18 @@ impl CurseForgeClient {
                 url.query_pairs_mut().append_pair(name, value);
             }
         }
-        let response = crate::http::no_redirect_client()
-            .get(url)
-            .header("x-api-key", &self.key)
-            .header("Accept", "application/json")
-            .timeout(Duration::from_secs(30))
-            .send()
-            .await
-            .map_err(|_| anyhow!("無法連線至 CurseForge，請檢查網路後重試"))?;
-        let status = response.status().as_u16();
-        if !response.status().is_success() {
-            match status {
-                401 | 403 => bail!("CurseForge API Key 無效或未獲存取權限"),
-                429 => bail!("CurseForge 請求過於頻繁，請稍後重試"),
-                _ => bail!("CurseForge 請求失敗（HTTP {status}）"),
+        let body = fetch_with_retry(url, &self.key, &RETRY, |message| {
+            if let Some(logs) = &self.logs {
+                logs.warn(message, "CurseForge");
             }
-        }
-        Ok(response.json().await?)
+        })
+        .await?;
+        serde_json::from_slice(&body).map_err(|error| {
+            if let Some(logs) = &self.logs {
+                logs.warn(format!("{path}：回應格式不正確：{error}"), "CurseForge");
+            }
+            anyhow!("CurseForge 回應格式不正確，請稍後重試")
+        })
     }
 
     fn summary(project: RawProject) -> Result<ContentProject> {
@@ -346,6 +441,83 @@ mod tests {
     fn decrypts_bundled_key() {
         let key = decrypt_bundled_key().unwrap();
         assert!(!key.is_empty());
+    }
+
+    const FAST: RetryPolicy = RetryPolicy {
+        timeout: Duration::from_millis(300),
+        delays: &[Duration::from_millis(10), Duration::from_millis(10)],
+        max_retry_after: Duration::from_secs(1),
+    };
+
+    /// Serves one canned response per connection; `None` never answers.
+    async fn run(responses: Vec<Option<&'static str>>) -> (Result<Vec<u8>>, usize, Vec<String>) {
+        use std::sync::atomic::{AtomicUsize, Ordering};
+        use std::sync::{Arc, Mutex};
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let hits = Arc::new(AtomicUsize::new(0));
+        let counter = hits.clone();
+        let server = tokio::spawn(async move {
+            let mut open = vec![];
+            for response in responses {
+                let (mut socket, _) = listener.accept().await.unwrap();
+                counter.fetch_add(1, Ordering::SeqCst);
+                let _ = socket.read(&mut [0u8; 4096]).await;
+                match response {
+                    Some(text) => {
+                        let _ = socket.write_all(text.as_bytes()).await;
+                        let _ = socket.shutdown().await;
+                    }
+                    None => open.push(socket),
+                }
+            }
+            std::future::pending::<()>().await;
+        });
+        let lines = Mutex::new(vec![]);
+        let url = url::Url::parse(&format!("http://127.0.0.1:{port}/v1/mods/search?searchFilter=private")).unwrap();
+        let result = fetch_with_retry(url, "secret-key", &FAST, |m| lines.lock().unwrap().push(m)).await;
+        server.abort();
+        (result, hits.load(Ordering::SeqCst), lines.into_inner().unwrap())
+    }
+
+    const OK: &str = "HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}";
+
+    #[tokio::test]
+    async fn retries_timeouts_and_server_errors() {
+        let unavailable = "HTTP/1.1 503 Unavailable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+        let (result, hits, lines) = run(vec![None, Some(unavailable), Some(OK)]).await;
+        assert_eq!(result.unwrap(), b"{}");
+        assert_eq!(hits, 3);
+        assert!(lines[0].contains("逾時") && lines[1].contains("HTTP 503"), "{lines:?}");
+        assert!(!lines.concat().contains("secret-key") && !lines.concat().contains("private"));
+    }
+
+    #[tokio::test]
+    async fn reports_timeout_after_last_attempt() {
+        let (result, hits, lines) = run(vec![None, None, None]).await;
+        assert!(result.unwrap_err().to_string().contains("逾時"));
+        assert_eq!((hits, lines.len()), (3, 3));
+    }
+
+    #[tokio::test]
+    async fn does_not_retry_refusals() {
+        let forbidden = "HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+        let (result, hits, _) = run(vec![Some(forbidden), Some(OK)]).await;
+        assert!(result.unwrap_err().to_string().contains("API Key"));
+        assert_eq!(hits, 1);
+    }
+
+    #[tokio::test]
+    async fn honours_retry_after() {
+        let short = "HTTP/1.1 429 Slow\r\nRetry-After: 1\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+        let started = std::time::Instant::now();
+        let (result, hits, _) = run(vec![Some(short), Some(OK)]).await;
+        assert!(result.is_ok() && hits == 2 && started.elapsed() >= Duration::from_secs(1));
+        let long = "HTTP/1.1 429 Slow\r\nRetry-After: 60\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+        let (result, hits, _) = run(vec![Some(long), Some(OK)]).await;
+        assert!(result.unwrap_err().to_string().contains("過於頻繁"));
+        assert_eq!(hits, 1);
     }
 
     #[test]
