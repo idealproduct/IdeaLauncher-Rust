@@ -17,6 +17,8 @@ use idea_core::launcher::{GlobalSettings, GpuAdapterSummary, InstanceProcessStat
 use idea_core::logs::{LauncherLog, LogLevel};
 use idea_core::content::share::{ExportResult, ShareSummary};
 use idea_core::saves::{CopyWorldPayload, RestorePayload, SavesOverview};
+use idea_core::playtime::PlaytimeStats;
+use idea_core::screenshots::{Screenshot, ScreenshotRef};
 use idea_core::skins::{ApplyLookPayload, ApplyResult, Look, LookView, SkinProfile, UpdateLookPayload};
 use idea_core::server::{ServerBinding, ServerStatus};
 use idea_core::shortcuts::{NewServerShortcut, ServerShortcut};
@@ -565,6 +567,38 @@ pub async fn skins_delete(core: State<'_, Core>, id: String) -> CmdResult<()> {
 #[tauri::command]
 pub async fn skins_apply(core: State<'_, Core>, payload: ApplyLookPayload) -> CmdResult<ApplyResult> {
     core.skins.apply(payload).await.map_err(err)
+}
+
+// -------------------------------------------- play time and screenshots --
+
+#[tauri::command]
+pub async fn playtime_stats(core: State<'_, Core>) -> CmdResult<PlaytimeStats> {
+    core.instances.playtime_stats().await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn screenshots_list(core: State<'_, Core>) -> CmdResult<Vec<Screenshot>> {
+    core.instances.screenshots().await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn screenshots_thumbnail(core: State<'_, Core>, item: ScreenshotRef) -> CmdResult<String> {
+    core.instances.screenshot_thumbnail(item).await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn screenshots_image(core: State<'_, Core>, item: ScreenshotRef) -> CmdResult<String> {
+    core.instances.screenshot_image(item).await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn screenshots_delete(core: State<'_, Core>, item: ScreenshotRef) -> CmdResult<()> {
+    core.instances.delete_screenshot(item).await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn screenshots_open(core: State<'_, Core>, item: ScreenshotRef) -> CmdResult<()> {
+    core.instances.open_screenshot(item).map_err(err)
 }
 
 // --------------------------------------------------------------- groups --

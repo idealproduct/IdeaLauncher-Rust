@@ -147,6 +147,13 @@ const api: Window["api"] = {
   deleteLook: (id) => call("skins_delete", { id }),
   applyLook: (payload) => call("skins_apply", { payload }),
 
+  getPlaytime: () => call("playtime_stats"),
+  getScreenshots: () => call("screenshots_list"),
+  getScreenshotThumbnail: (item) => call("screenshots_thumbnail", { item }),
+  getScreenshotImage: (item) => call("screenshots_image", { item }),
+  deleteScreenshot: (item) => call("screenshots_delete", { item }),
+  openScreenshot: (item) => call("screenshots_open", { item }),
+
   enqueuePack: (payload) => call("content_enqueue_pack", { payload }),
   getContentConfiguration: () => call("content_configured"),
   searchContent: (query) => call("content_search", { query }),

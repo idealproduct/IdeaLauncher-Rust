@@ -20,6 +20,10 @@
   capes in 3D, keeps a collection of looks (skin, arm model and cape) and puts
   one on with a click. The skin being replaced is saved first. Only capes the
   account owns can be chosen.
+- **Play time and screenshots**: the new "遊玩紀錄" page shows the time played
+  per instance and per day, and the screenshots of all instances. Time keeps
+  counting when the launcher closes before the game. Everything stays on this
+  computer. Time played before this version is not known.
 - Modpack files of up to 2 GB can be imported (was 512 MB).
 
 ## 1.0.5 - 2026-12-20

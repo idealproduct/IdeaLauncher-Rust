@@ -319,3 +319,37 @@ html, body, #root { width: 100%; height: 100%; overflow: hidden; }
 .theme-glass .skin-stage, .theme-glass .look-grid > li, .theme-glass .cape-grid > li { background: var(--glass-surface-bg); backdrop-filter: var(--glass-blur-surface); border-color: var(--glass-border); }
 .theme-glass .look-grid > li.selected { border-color: #75ddc7; }
 @media (max-width: 850px) { .skins-layout { grid-template-columns: 1fr; } }
+
+/* Play time and screenshots */
+.journal-title { font-size: 26px; font-weight: 600; }
+.journal-panel { display: grid; gap: 20px; padding: 8px 0 24px; }
+.journal-panel h2 { margin-bottom: 12px; font-size: 16px; }
+.journal-card { padding: 18px; border: 1px solid #35515c; border-radius: 14px; background: #142b35; }
+.journal-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 14px; }
+.journal-tiles span { display: block; font-size: 13px; color: #9dbbc5; }
+.journal-tiles strong { font-size: 24px; font-weight: 600; }
+.day-chart { position: relative; height: 170px; margin: 10px 0 0 46px; }
+.day-chart ol { position: absolute; inset: 0; display: flex; margin: 0; padding: 0; list-style: none; }
+.day-chart li { flex: 1; display: flex; align-items: flex-end; justify-content: center; border-radius: 4px; }
+.day-chart li:hover, .day-chart li:focus-visible { background: rgba(255, 255, 255, .07); }
+.day-chart li i { width: calc(100% - 4px); max-width: 24px; min-height: 2px; border-radius: 4px 4px 0 0; background: #36cbb5; }
+.day-grid { position: absolute; left: -46px; right: 0; height: 0; font-size: 11px; line-height: 0; color: #9dbbc5; }
+.day-grid::after { content: ""; position: absolute; left: 46px; right: 0; border-top: 1px solid rgba(255, 255, 255, .1); }
+.day-labels { display: flex; justify-content: space-between; margin: 8px 0 0 46px; font-size: 11px; color: #9dbbc5; }
+.playtime-list { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+.playtime-list div { display: flex; align-items: center; gap: 8px; }
+.playtime-list strong { min-width: 0; overflow-wrap: anywhere; }
+.playtime-list span:last-child { margin-left: auto; white-space: nowrap; }
+.playtime-list i { display: block; height: 8px; min-width: 2px; margin: 6px 0; border-radius: 0 4px 4px 0; background: #36cbb5; }
+.playtime-list p { font-size: 12px; color: #9dbbc5; }
+.shot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.shot { position: relative; aspect-ratio: 16 / 9; padding: 0; overflow: hidden; border: 1px solid #35515c; border-radius: 10px; background: #142b35; cursor: zoom-in; }
+.shot img { width: 100%; height: 100%; object-fit: cover; }
+.shot em { font-size: 12px; color: #9dbbc5; }
+.shot span { position: absolute; inset: auto 0 0; padding: 18px 10px 6px; overflow: hidden; background: linear-gradient(transparent, rgba(0, 0, 0, .75)); color: #fff; font-size: 12px; text-align: left; text-overflow: ellipsis; white-space: nowrap; opacity: 0; transition: opacity .15s; }
+.shot:hover span, .shot:focus-visible span { opacity: 1; }
+.shot-full { display: grid; place-items: center; min-height: 300px; }
+.shot-full img { max-width: 100%; max-height: 72vh; border-radius: 8px; }
+.shot-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.shot-footer > span { margin-right: auto; font-size: 13px; color: #9dbbc5; }
+.theme-glass .journal-card { background: var(--glass-surface-bg); backdrop-filter: var(--glass-blur-surface); border-color: var(--glass-border); }

@@ -38,5 +38,6 @@ urlencoding = "2"
 tempfile = "3"
 trash = "5"
 png = "0.18"
+jpeg-encoder = "0.7"
 hickory-resolver = { version = "0.25", default-features = false, features = ["system-config", "tokio"] }
 

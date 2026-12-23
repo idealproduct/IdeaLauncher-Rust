@@ -1,5 +1,10 @@
 import type { ExportResult, ShareSummary } from "../../shared/share";
 import type { ApplyResult, Look, SkinProfile } from "../../shared/skins";
+import type {
+  PlaytimeStats,
+  Screenshot,
+  ScreenshotRef,
+} from "../../shared/journal";
 import type { SavesOverview, SavesProgress } from "../../shared/saves";
 import type { LauncherLog } from "../../shared/logs";
 import type { CrashDiagnosis, CrashFixAction } from "../../shared/crash";
@@ -218,6 +223,13 @@ declare global {
         id: string;
         accountId: string;
       }): Promise<ApplyResult>;
+      getPlaytime(): Promise<PlaytimeStats>;
+      getScreenshots(): Promise<Screenshot[]>;
+      /** Pictures resolve to data URLs. */
+      getScreenshotThumbnail(item: ScreenshotRef): Promise<string>;
+      getScreenshotImage(item: ScreenshotRef): Promise<string>;
+      deleteScreenshot(item: ScreenshotRef): Promise<void>;
+      openScreenshot(item: ScreenshotRef): Promise<void>;
       loginMicrosoft(): Promise<unknown>;
       getAccounts(): Promise<AccountSummary[]>;
       getSelectedAccount(): Promise<string | undefined>;

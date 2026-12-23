@@ -330,12 +330,15 @@ pub struct InstanceService {
     pub(crate) groups_lock: Arc<tokio::sync::Mutex<()>>,
     pub(crate) shortcuts_lock: Arc<tokio::sync::Mutex<()>>,
     pub(crate) save_jobs: crate::saves::SaveJobs,
+    pub playtime: crate::playtime::Playtime,
 }
 
 impl InstanceService {
     pub fn new(paths: LauncherPaths, logs: Logs, sink: SharedSink, accounts: AccountManager) -> Self {
         let state_logs = logs.clone();
         let state_sink = sink.clone();
+        let playtime = crate::playtime::Playtime::new(paths.clone());
+        let state_playtime = playtime.clone();
         let processes = ProcessManager::new(Arc::new(move |state| {
             let message = state.error.clone().unwrap_or_else(|| {
                 format!(
@@ -346,10 +349,17 @@ impl InstanceService {
             });
             let level = if state.status == crate::launcher::ProcessStatus::Failed { LogLevel::Error } else { LogLevel::Info };
             state_logs.write(message, "實例程序", level, Some(&state.instance_id));
+            state_playtime.on_process_state(&state);
             emit(state_sink.as_ref(), names::PROCESS_STATE, &state);
         }));
         let settings = Arc::new(GlobalSettingsStore::new(paths.global_settings()));
-        Self { paths, logs, sink, processes, accounts, settings, content_locks: Arc::default(), output: Arc::default(), groups_lock: Arc::default(), shortcuts_lock: Arc::default(), save_jobs: Default::default() }
+        Self { paths, logs, sink, processes, accounts, settings, content_locks: Arc::default(), output: Arc::default(), groups_lock: Arc::default(), shortcuts_lock: Arc::default(), save_jobs: Default::default(), playtime }
+    }
+
+    pub async fn playtime_stats(&self) -> Result<crate::playtime::PlaytimeStats> {
+        let names = self.all_records().await.into_iter().map(|(_, r)| (r.id, r.name)).collect();
+        let playtime = self.playtime.clone();
+        tokio::task::spawn_blocking(move || playtime.stats(&names)).await?
     }
 
     pub fn minecraft_root(&self) -> PathBuf {
