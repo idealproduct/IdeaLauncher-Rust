@@ -1,5 +1,6 @@
 //! CurseForge API client and validated content downloads.
 
+use super::installer::InstallFile;
 use super::types::*;
 use crate::launcher::Loader;
 use crate::logs::Logs;
@@ -131,15 +132,26 @@ fn error_chain(error: &(dyn std::error::Error + 'static)) -> String {
 /// Sends an API request and returns the body. Timeouts, broken connections,
 /// 429 and 5xx are retried; other refusals (such as 401/403) are final.
 /// `log` receives the actual cause of every failed attempt, without the query.
-async fn fetch_with_retry(url: url::Url, key: &str, policy: &RetryPolicy, log: impl Fn(String)) -> Result<Vec<u8>> {
+/// With a `body` the request is a POST (only used for lookups).
+async fn fetch_with_retry(
+    url: url::Url,
+    body: Option<&serde_json::Value>,
+    key: &str,
+    policy: &RetryPolicy,
+    log: impl Fn(String),
+) -> Result<Vec<u8>> {
     let path = url.path().to_string();
     let attempts = policy.delays.len() + 1;
     let mut attempt = 0;
     loop {
         let started = std::time::Instant::now();
         let result = async {
-            let response = crate::http::no_redirect_client()
-                .get(url.clone())
+            let client = crate::http::no_redirect_client();
+            let request = match body {
+                Some(body) => client.post(url.clone()).json(body),
+                None => client.get(url.clone()),
+            };
+            let response = request
                 .header("x-api-key", key)
                 .header("Accept", "application/json")
                 .timeout(policy.timeout)
@@ -211,6 +223,19 @@ impl CurseForgeClient {
     }
 
     async fn get<T: serde::de::DeserializeOwned>(&self, path: &str, query: &[(&str, String)]) -> Result<Envelope<T>> {
+        self.request(path, query, None).await
+    }
+
+    async fn post<T: serde::de::DeserializeOwned>(&self, path: &str, body: serde_json::Value) -> Result<Envelope<T>> {
+        self.request(path, &[], Some(body)).await
+    }
+
+    async fn request<T: serde::de::DeserializeOwned>(
+        &self,
+        path: &str,
+        query: &[(&str, String)],
+        body: Option<serde_json::Value>,
+    ) -> Result<Envelope<T>> {
         if self.key.is_empty() {
             bail!("CurseForge 連線尚未設定（缺少主程序 API Key）");
         }
@@ -220,7 +245,7 @@ impl CurseForgeClient {
                 url.query_pairs_mut().append_pair(name, value);
             }
         }
-        let body = fetch_with_retry(url, &self.key, &RETRY, |message| {
+        let body = fetch_with_retry(url, body.as_ref(), &self.key, &RETRY, |message| {
             if let Some(logs) = &self.logs {
                 logs.warn(message, "CurseForge");
             }
@@ -241,20 +266,71 @@ impl CurseForgeClient {
         struct Matches {
             exact_fingerprints: Vec<u32>,
         }
-        if self.key.is_empty() {
-            bail!("CurseForge 連線尚未設定（缺少主程序 API Key）");
-        }
-        let result: Envelope<Matches> = crate::http::no_redirect_client()
-            .post(format!("{API}fingerprints/432"))
-            .header("x-api-key", &self.key)
-            .timeout(RETRY.timeout)
-            .json(&serde_json::json!({ "fingerprints": fingerprints }))
-            .send()
-            .await?
-            .error_for_status()?
-            .json()
-            .await?;
+        let result: Envelope<Matches> =
+            self.post("fingerprints/432", serde_json::json!({ "fingerprints": fingerprints })).await?;
         Ok(result.data.exact_fingerprints.into_iter().collect())
+    }
+
+    /// Published files with these fingerprints, with their projects.
+    pub async fn files_by_fingerprint(&self, fingerprints: &[u32]) -> Result<Vec<(u32, InstallFile)>> {
+        #[derive(Deserialize)]
+        struct Match {
+            file: ContentFile,
+        }
+        #[derive(Deserialize)]
+        #[serde(rename_all = "camelCase")]
+        struct Matches {
+            exact_matches: Vec<Match>,
+        }
+        #[derive(Deserialize)]
+        #[serde(rename_all = "camelCase")]
+        struct Print {
+            id: u64,
+            file_fingerprint: u32,
+        }
+        #[derive(Deserialize)]
+        struct RawMatch {
+            file: Print,
+        }
+        #[derive(Deserialize)]
+        #[serde(rename_all = "camelCase")]
+        struct RawMatches {
+            exact_matches: Vec<RawMatch>,
+        }
+        let result: Envelope<serde_json::Value> =
+            self.post("fingerprints/432", serde_json::json!({ "fingerprints": fingerprints })).await?;
+        let prints: RawMatches = serde_json::from_value(result.data.clone())?;
+        let prints: std::collections::HashMap<u64, u32> =
+            prints.exact_matches.into_iter().map(|m| (m.file.id, m.file.file_fingerprint)).collect();
+        let matches: Matches = serde_json::from_value(result.data)?;
+        let files = self.with_projects(matches.exact_matches.into_iter().map(|m| m.file).collect()).await?;
+        Ok(files.into_iter().filter_map(|item| Some((*prints.get(&item.file.id)?, item))).collect())
+    }
+
+    /// Files by id alone. Unknown ids are missing from the result.
+    pub async fn files_by_id(&self, ids: &[u64]) -> Result<Vec<InstallFile>> {
+        let mut files = vec![];
+        for chunk in ids.chunks(500) {
+            let result: Envelope<Vec<ContentFile>> =
+                self.post("mods/files", serde_json::json!({ "fileIds": chunk })).await?;
+            files.extend(result.data);
+        }
+        self.with_projects(files).await
+    }
+
+    /// Adds the projects; files of unsupported projects are dropped.
+    async fn with_projects(&self, files: Vec<ContentFile>) -> Result<Vec<InstallFile>> {
+        let ids: std::collections::BTreeSet<u64> = files.iter().map(|f| f.mod_id).collect();
+        let ids: Vec<u64> = ids.into_iter().collect();
+        let mut projects = std::collections::HashMap::new();
+        for chunk in ids.chunks(500) {
+            let result: Envelope<Vec<RawProject>> = self.post("mods", serde_json::json!({ "modIds": chunk })).await?;
+            projects.extend(result.data.into_iter().filter_map(|p| Self::summary(p).ok()).map(|p| (p.id, p)));
+        }
+        Ok(files
+            .into_iter()
+            .filter_map(|file| Some(InstallFile { project: projects.get(&file.mod_id)?.clone(), file }))
+            .collect())
     }
 
     fn summary(project: RawProject) -> Result<ContentProject> {
@@ -499,7 +575,7 @@ mod tests {
         });
         let lines = Mutex::new(vec![]);
         let url = url::Url::parse(&format!("http://127.0.0.1:{port}/v1/mods/search?searchFilter=private")).unwrap();
-        let result = fetch_with_retry(url, "secret-key", &FAST, |m| lines.lock().unwrap().push(m)).await;
+        let result = fetch_with_retry(url, None, "secret-key", &FAST, |m| lines.lock().unwrap().push(m)).await;
         server.abort();
         (result, hits.load(Ordering::SeqCst), lines.into_inner().unwrap())
     }

@@ -143,7 +143,9 @@ export interface PackSecurity {
 export interface PackPreview {
   token: string;
   name: string;
-  format: "curseforge" | "modrinth";
+  format: "curseforge" | "modrinth" | "share";
+  /** Remarks about content that will not be installed. */
+  notes?: string[];
   minecraftVersion: string;
   loader: InstanceSummary["loader"];
   loaderVersion?: string;

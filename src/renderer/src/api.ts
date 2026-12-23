@@ -122,6 +122,11 @@ const api: Window["api"] = {
   onStorageProgress: (cb) => subscribe("storage:progress", cb),
   restartApp: () => call("app_restart"),
 
+  prepareShareCode: (text) => call("share_prepare_code", { text }),
+  shareInstance: (instanceId) => call("share_instance", { instanceId }),
+  exportInstance: (instanceId, includeConfig) =>
+    call("share_export", { instanceId, includeConfig }),
+
   getSaves: (instanceId) => call("saves_list", { instanceId }),
   backupWorld: (instanceId, folder) =>
     call("saves_backup", { instanceId, folder }),

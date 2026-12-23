@@ -367,7 +367,7 @@ pub fn scan_file(path: &str, data: &[u8]) -> FileScan {
 }
 
 /// Runs `job` for `0..count` on several threads and keeps the order.
-fn parallel<T: Send>(count: usize, stop: &AtomicBool, job: impl Fn(usize) -> T + Sync) -> Vec<T> {
+pub(super) fn parallel<T: Send>(count: usize, stop: &AtomicBool, job: impl Fn(usize) -> T + Sync) -> Vec<T> {
     let threads = std::thread::available_parallelism().map_or(2, |n| n.get() / 2).clamp(1, 8).min(count.max(1));
     let next = AtomicUsize::new(0);
     let results = Mutex::new(Vec::with_capacity(count));

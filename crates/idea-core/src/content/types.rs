@@ -201,6 +201,8 @@ pub struct DownloadTask {
 pub enum PackFormat {
     Curseforge,
     Modrinth,
+    /// Pasted share code.
+    Share,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -215,6 +217,9 @@ pub struct PackPreview {
     pub loader_version: Option<String>,
     pub file_count: usize,
     pub needs_api_key: bool,
+    /// Remarks about content that will not be installed.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub notes: Vec<String>,
     pub security: super::security::PackSecurity,
 }
 

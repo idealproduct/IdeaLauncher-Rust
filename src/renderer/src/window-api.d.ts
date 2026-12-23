@@ -1,3 +1,4 @@
+import type { ExportResult, ShareSummary } from "../../shared/share";
 import type { SavesOverview, SavesProgress } from "../../shared/saves";
 import type { LauncherLog } from "../../shared/logs";
 import type { CrashDiagnosis, CrashFixAction } from "../../shared/crash";
@@ -176,6 +177,13 @@ declare global {
         name: string;
         acceptRisk?: boolean;
       }): Promise<{ taskId: string }>;
+      prepareShareCode(text: string): Promise<PackPreview>;
+      shareInstance(instanceId: string): Promise<ShareSummary>;
+      /** Asks where to save; `null` when the user cancels. */
+      exportInstance(
+        instanceId: string,
+        includeConfig: boolean,
+      ): Promise<ExportResult | null>;
       getSaves(instanceId: string): Promise<SavesOverview>;
       /** Resolves to the file name of the new zip. */
       backupWorld(instanceId: string, folder: string): Promise<string>;

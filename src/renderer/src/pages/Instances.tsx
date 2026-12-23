@@ -31,6 +31,7 @@ import {
 import ContentManager from "../components/ContentManager";
 import ImportInstancesModal from "../components/ImportInstancesModal";
 import SavesManager from "../components/SavesManager";
+import ShareInstance from "../components/ShareInstance";
 import ServerShortcut from "../components/ServerShortcut";
 import type { MinecraftVersion } from "../window-api";
 import LaunchSettingsFields from "../components/LaunchSettingsFields";
@@ -834,6 +835,7 @@ export default function Instances(): React.JSX.Element {
               >
                 開啟實例資料夾
               </Button>
+              <ShareInstance instance={selectedInstance} />
               <Button
                 icon={<FileTextOutlined />}
                 onClick={() => {

@@ -20,6 +20,7 @@ import {
   ImportOutlined,
   LinkOutlined,
   SearchOutlined,
+  ShareAltOutlined,
 } from "@ant-design/icons";
 import {
   contentKinds,
@@ -72,6 +73,8 @@ export default function Discover(): React.JSX.Element {
   const [riskAccepted, setRiskAccepted] = useState(false);
   const [packName, setPackName] = useState("");
   const [preparing, setPreparing] = useState(false);
+  const [codeOpen, setCodeOpen] = useState(false);
+  const [shareCode, setShareCode] = useState("");
   const [installing, setInstalling] = useState(false);
   const searchSequence = useRef(0);
   const filesSequence = useRef(0);
@@ -184,11 +187,15 @@ export default function Discover(): React.JSX.Element {
     }
   };
 
-  const prepare = async (): Promise<void> => {
+  const prepare = async (code?: string): Promise<void> => {
     setPreparing(true);
     try {
-      const value = await window.api.preparePack();
+      const value = code
+        ? await window.api.prepareShareCode(code)
+        : await window.api.preparePack();
       if (value) {
+        setCodeOpen(false);
+        setShareCode("");
         setPreview(value);
         setRiskAccepted(false);
         setPackName(value.name);
@@ -263,8 +270,15 @@ export default function Discover(): React.JSX.Element {
         <div className="download-actions">
           <Button onClick={() => navigate("/downloads")}>下載中心</Button>
           <Button
+            icon={<ShareAltOutlined />}
+            disabled={busy || preparing}
+            onClick={() => setCodeOpen(true)}
+          >
+            貼上分享碼
+          </Button>
+          <Button
             icon={<ImportOutlined />}
-            loading={preparing}
+            loading={preparing && !codeOpen}
             disabled={busy}
             onClick={() => void prepare()}
           >
@@ -565,7 +579,30 @@ export default function Discover(): React.JSX.Element {
         </Form>
       </Modal>
       <Modal
-        title="匯入模組包"
+        title="貼上分享碼"
+        open={codeOpen}
+        okText="讀取"
+        cancelText="取消"
+        confirmLoading={preparing}
+        okButtonProps={{ disabled: !shareCode.trim() }}
+        onCancel={() => !preparing && setCodeOpen(false)}
+        onOk={() => void prepare(shareCode)}
+      >
+        <p className="page-description">
+          貼上朋友給你的分享碼，會建立一個相同版本與模組的新實例。
+        </p>
+        <Input.TextArea
+          aria-label="分享碼"
+          className="mt-3"
+          rows={5}
+          placeholder="IDEA1.…"
+          value={shareCode}
+          disabled={preparing}
+          onChange={(event) => setShareCode(event.target.value)}
+        />
+      </Modal>
+      <Modal
+        title={preview?.format === "share" ? "安裝分享的實例" : "匯入模組包"}
         open={!!preview}
         maskClosable={!busy}
         closable={!busy}
@@ -603,20 +640,34 @@ export default function Discover(): React.JSX.Element {
               <Tag>
                 {preview.format === "curseforge"
                   ? "CurseForge ZIP"
-                  : "Modrinth MRPACK"}
+                  : preview.format === "share"
+                    ? "分享碼"
+                    : "Modrinth MRPACK"}
               </Tag>
               <p>
                 Minecraft {preview.minecraftVersion} · {preview.loader}{" "}
                 {preview.loaderVersion}
               </p>
-              <p>{preview.fileCount} 個下載項目，另含包內覆寫檔案</p>
+              <p>
+                {preview.fileCount} 個下載項目
+                {preview.format !== "share" && "，另含包內覆寫檔案"}
+              </p>
             </div>
-            <PackSecurity
-              security={preview.security}
-              accepted={riskAccepted}
-              disabled={busy}
-              onAccept={setRiskAccepted}
-            />
+            {preview.notes?.map((note) => (
+              <Alert key={note} showIcon type="warning" title={note} />
+            ))}
+            {preview.format === "share" ? (
+              <p className="page-description">
+                檔案下載完後會先做安全檢查，有可疑的檔案會暫停並詢問你。
+              </p>
+            ) : (
+              <PackSecurity
+                security={preview.security}
+                accepted={riskAccepted}
+                disabled={busy}
+                onAccept={setRiskAccepted}
+              />
+            )}
             <Alert
               showIcon
               type="info"

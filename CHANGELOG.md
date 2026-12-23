@@ -11,6 +11,12 @@
   world up to a zip, restore it as a copy or in place of the current world
   (which is backed up first), and copy a world to another instance. Backups are
   kept in the data folder and survive deleting the instance.
+- **Share an instance**: "分享" on the instance page makes a share code that a
+  friend pastes in Discover to get the same game, loader and content versions.
+  The code holds the platform ids itself, so no server is involved. Instances
+  can also be exported as `.mrpack`. Accounts, servers, launch settings, worlds
+  and game options are never included; mod settings only when chosen.
+- Modpack files of up to 2 GB can be imported (was 512 MB).
 
 ## 1.0.5 - 2026-12-20
 

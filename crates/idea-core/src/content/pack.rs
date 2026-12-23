@@ -45,6 +45,10 @@ static BAD_CHARS: Lazy<Regex> = Lazy::new(|| Regex::new(r#"[\\:\x00<>"|?*]"#).un
 static RESERVED: Lazy<Regex> = Lazy::new(|| Regex::new(r"(?i)^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)").unwrap());
 static VERSION: Lazy<Regex> = Lazy::new(|| Regex::new(r"^[A-Za-z0-9_.+-]+$").unwrap());
 
+pub fn valid_version(value: &str) -> bool {
+    value.len() <= 100 && VERSION.is_match(value)
+}
+
 /// Validates a `/`-separated relative path from untrusted input.
 pub fn safe_relative_path(path: &str) -> Result<&str> {
     if path.is_empty() || path.len() > 1024 || BAD_CHARS.is_match(path) || path.starts_with('/') {
@@ -197,6 +201,7 @@ pub fn parse_pack_manifest(raw: &Value, format: PackFormat) -> Result<PackPlan> 
             }
             plan.overrides = vec!["overrides".into(), "client-overrides".into()];
         }
+        PackFormat::Share => bail!("分享碼不是模組包檔案"),
     }
     if !VERSION.is_match(&plan.minecraft_version)
         || plan.loader_version.as_deref().map_or(false, |v| !VERSION.is_match(v))

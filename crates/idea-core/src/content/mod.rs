@@ -6,6 +6,7 @@ pub mod queue;
 pub mod security;
 pub mod service;
 pub mod settings;
+pub mod share;
 pub mod types;
 
 pub use service::ContentService;

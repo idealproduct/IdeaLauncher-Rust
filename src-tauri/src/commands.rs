@@ -15,6 +15,7 @@ use idea_core::content::types::*;
 use idea_core::instances::{InstanceSummary, UpdateInstancePayload};
 use idea_core::launcher::{GlobalSettings, GpuAdapterSummary, InstanceProcessState, Loader};
 use idea_core::logs::{LauncherLog, LogLevel};
+use idea_core::content::share::{ExportResult, ShareSummary};
 use idea_core::saves::{CopyWorldPayload, RestorePayload, SavesOverview};
 use idea_core::server::{ServerBinding, ServerStatus};
 use idea_core::shortcuts::{NewServerShortcut, ServerShortcut};
@@ -418,6 +419,38 @@ pub async fn content_prepare_pack(app: AppHandle, core: State<'_, Core>) -> CmdR
         .blocking_pick_file();
     let Some(path) = picked.and_then(|p| p.into_path().ok()) else { return Ok(None) };
     core.content.prepare_pack(&path).await.map(Some).map_err(err)
+}
+
+/// Reads a pasted share code; installing goes through the same preview.
+#[tauri::command]
+pub async fn share_prepare_code(core: State<'_, Core>, text: String) -> CmdResult<PackPreview> {
+    core.content.prepare_share_code(&text).await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn share_instance(core: State<'_, Core>, instance_id: String) -> CmdResult<ShareSummary> {
+    core.content.share_instance(&instance_id).await.map_err(err)
+}
+
+#[tauri::command]
+pub async fn share_export(
+    app: AppHandle,
+    core: State<'_, Core>,
+    instance_id: String,
+    include_config: bool,
+) -> CmdResult<Option<ExportResult>> {
+    let instance = core.instances.read_instance(&instance_id).await.map_err(err)?;
+    let name: String =
+        instance.name.chars().map(|c| if c.is_control() || r#"\/:*?"<>|"#.contains(c) { '_' } else { c }).collect();
+    let picked = app
+        .dialog()
+        .file()
+        .set_title("匯出模組包")
+        .set_file_name(format!("{}.mrpack", name.trim_end_matches(['.', ' '])))
+        .add_filter("Modrinth 模組包", &["mrpack"])
+        .blocking_save_file();
+    let Some(path) = picked.and_then(|p| p.into_path().ok()) else { return Ok(None) };
+    core.content.export_instance(&instance_id, path, include_config).await.map(Some).map_err(err)
 }
 
 #[tauri::command]

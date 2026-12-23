@@ -85,7 +85,7 @@ pub fn parse_content_path(path: &str) -> Result<(ContentKind, &str)> {
     Ok((kind, name))
 }
 
-fn is_listed(kind: ContentKind, file_name: &str, is_dir: bool) -> bool {
+pub(super) fn is_listed(kind: ContentKind, file_name: &str, is_dir: bool) -> bool {
     let lower = file_name.to_lowercase();
     let base = lower.strip_suffix(DISABLED_SUFFIX).unwrap_or(&lower);
     if file_name.starts_with('.') {

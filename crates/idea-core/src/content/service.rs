@@ -6,7 +6,7 @@ use super::curseforge::CurseForgeClient;
 use super::installer::*;
 use super::pack::{inspect_pack_archive, safe_relative_path, PackPlan};
 use super::queue::{AwaitingSecurityReview, DownloadQueue, JobContext, WorkFn};
-use super::security::{scan_directory, scan_pack_overrides, summarize, FileScan};
+use super::security::{scan_directory, scan_pack_overrides, summarize, FileScan, PackSecurity};
 use super::settings::{DownloadSettings, DownloadSettingsStore};
 use super::types::*;
 use crate::events::{emit, names, SharedSink};
@@ -53,6 +53,8 @@ struct Preview {
     directory: PathBuf,
     plan: PackPlan,
     flagged: HashSet<String>,
+    /// CurseForge details that are already known.
+    files: Option<Vec<InstallFile>>,
     created: Instant,
 }
 
@@ -131,6 +133,8 @@ pub struct ContentService {
     finish_hook: Arc<Mutex<Option<FinishHook>>>,
 }
 
+/// Exports of packs with many own files can pass 700 MB.
+const MAX_PACK_SIZE: u64 = 2 * 1024 * 1024 * 1024;
 const PREVIEW_TTL: std::time::Duration = std::time::Duration::from_secs(30 * 60);
 
 impl ContentService {
@@ -948,6 +952,54 @@ impl ContentService {
 
     /// Validates a user-chosen archive and keeps a private copy for import.
     pub async fn prepare_pack(&self, selected: &Path) -> Result<PackPreview> {
+        self.expire_previews().await?;
+        if tokio::fs::metadata(selected).await?.len() > MAX_PACK_SIZE {
+            bail!("模組包超過 2 GB 限制");
+        }
+        self.add_preview(|path| async move {
+            tokio::fs::copy(selected, &path).await?;
+            let (plan, scans) = tokio::task::spawn_blocking(move || {
+                let plan = inspect_pack_archive(&path)?;
+                let scans = scan_pack_overrides(&path, &plan)?;
+                Ok::<_, anyhow::Error>((plan, scans))
+            })
+            .await??;
+            let security = summarize(scans, &plan, &self.client).await;
+            Ok((plan, security, None, vec![]))
+        })
+        .await
+    }
+
+    /// Like [`Self::prepare_pack`], for the text of a share code.
+    pub async fn prepare_share_code(&self, text: &str) -> Result<PackPreview> {
+        self.expire_previews().await?;
+        let shared = super::share::resolve(text, &self.client).await?;
+        self.add_preview(|path| async move {
+            super::share::write_empty_archive(&path, &shared.plan)?;
+            let security = summarize(vec![], &shared.plan, &self.client).await;
+            Ok((shared.plan, security, Some(shared.files), shared.notes))
+        })
+        .await
+    }
+
+    /// Share code and export details of an instance.
+    pub async fn share_instance(&self, instance_id: &str) -> Result<super::share::ShareSummary> {
+        let instance = self.instances.read_instance(instance_id).await?;
+        Ok(super::share::analyze(instance, &self.client).await?.summary())
+    }
+
+    pub async fn export_instance(
+        &self,
+        instance_id: &str,
+        target: PathBuf,
+        include_config: bool,
+    ) -> Result<super::share::ExportResult> {
+        let instance = self.instances.read_instance(instance_id).await?;
+        let analysis = super::share::analyze(instance, &self.client).await?;
+        tokio::task::spawn_blocking(move || analysis.export(&target, include_config)).await?
+    }
+
+    async fn expire_previews(&self) -> Result<()> {
         let expired: Vec<String> = self
             .previews
             .lock()
@@ -962,26 +1014,20 @@ impl ContentService {
         if self.previews.lock().unwrap().len() >= 5 {
             bail!("請先關閉其他模組包預覽");
         }
-        if tokio::fs::metadata(selected).await?.len() > 512 * 1024 * 1024 {
-            bail!("模組包超過 512 MB 限制");
-        }
+        Ok(())
+    }
+
+    /// Keeps what `build` writes to the given path until it is imported.
+    async fn add_preview<F, Fut>(&self, build: F) -> Result<PackPreview>
+    where
+        F: FnOnce(PathBuf) -> Fut,
+        Fut: std::future::Future<Output = Result<(PackPlan, PackSecurity, Option<Vec<InstallFile>>, Vec<String>)>>,
+    {
         let directory = std::env::temp_dir().join(format!("idea-pack-preview-{}", uuid::Uuid::new_v4().simple()));
         tokio::fs::create_dir_all(&directory).await?;
         let path = directory.join("pack.zip");
-        let result = async {
-            tokio::fs::copy(selected, &path).await?;
-            let p = path.clone();
-            let (plan, scans) = tokio::task::spawn_blocking(move || {
-                let plan = inspect_pack_archive(&p)?;
-                let scans = scan_pack_overrides(&p, &plan)?;
-                Ok::<_, anyhow::Error>((plan, scans))
-            })
-            .await??;
-            let security = summarize(scans, &plan, &self.client).await;
-            Ok::<_, anyhow::Error>((plan, security))
-        }
-        .await;
-        let (plan, security) = match result {
+        let result = build(path.clone()).await;
+        let (plan, security, files, notes) = match result {
             Ok(value) => value,
             Err(e) => {
                 let _ = tokio::fs::remove_dir_all(&directory).await;
@@ -999,9 +1045,10 @@ impl ContentService {
             loader_version: plan.loader_version.clone(),
             file_count: plan.file_count,
             needs_api_key: plan.needs_api_key,
+            notes,
             security,
         };
-        self.previews.lock().unwrap().insert(token, Preview { path, directory, plan, flagged, created: Instant::now() });
+        self.previews.lock().unwrap().insert(token, Preview { path, directory, plan, flagged, files, created: Instant::now() });
         Ok(preview)
     }
 
@@ -1011,13 +1058,13 @@ impl ContentService {
 
     /// `accept_risk` confirms that the user saw the findings of the preview.
     pub async fn import_pack(&self, token: &str, name: &str, accept_risk: bool) -> Result<TaskRef> {
-        let (path, directory, plan, flagged) = {
+        let (path, directory, plan, flagged, files) = {
             let previews = self.previews.lock().unwrap();
             let p = previews
                 .get(token)
                 .filter(|p| p.created.elapsed() <= PREVIEW_TTL)
                 .ok_or_else(|| anyhow!("匯入預覽已過期"))?;
-            (p.path.clone(), p.directory.clone(), p.plan.clone(), p.flagged.clone())
+            (p.path.clone(), p.directory.clone(), p.plan.clone(), p.flagged.clone(), p.files.clone())
         };
         if !flagged.is_empty() && !accept_risk {
             bail!("此模組包含有可疑檔案，請先確認風險");
@@ -1029,8 +1076,8 @@ impl ContentService {
         let this = self.clone();
         let preview_dir = directory.clone();
         let run: RunFn = Arc::new(move |state, ctx| {
-            let (this, path, plan, name, preview_dir, flagged) =
-                (this.clone(), path.clone(), plan.clone(), trimmed.clone(), preview_dir.clone(), flagged.clone());
+            let (this, path, plan, name, preview_dir, flagged, files) =
+                (this.clone(), path.clone(), plan.clone(), trimmed.clone(), preview_dir.clone(), flagged.clone(), files.clone());
             async move {
                 let directory = Self::allocate(&state, &ctx).await?;
                 let missing = state.lock().unwrap().archive.is_none();
@@ -1042,6 +1089,7 @@ impl ContentService {
                         s.archive = Some(archive);
                         s.plan = Some(plan);
                         s.accepted = flagged;
+                        s.files = files;
                     }
                     let _ = tokio::fs::remove_dir_all(&preview_dir).await;
                 }
@@ -1276,6 +1324,7 @@ mod tests {
             directory: dir.path().join("preview"),
             plan: inspect_pack_archive(&archive).unwrap(),
             flagged,
+            files: None,
             created: Instant::now(),
         };
         service.previews.lock().unwrap().insert("t".into(), preview(HashSet::from(["hash".into()])));
