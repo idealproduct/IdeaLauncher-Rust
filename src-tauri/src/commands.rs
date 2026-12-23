@@ -425,15 +425,22 @@ pub async fn content_discard_pack(core: State<'_, Core>, token: String) -> CmdRe
     Ok(())
 }
 
+#[tauri::command]
+pub async fn downloads_accept_security(core: State<'_, Core>, id: String) -> CmdResult<()> {
+    core.content.accept_security(&id).map_err(err)
+}
+
 #[derive(Deserialize)]
 pub struct ImportPayload {
     token: String,
     name: String,
+    #[serde(default, rename = "acceptRisk")]
+    accept_risk: bool,
 }
 
 #[tauri::command]
 pub async fn content_import_pack(core: State<'_, Core>, payload: ImportPayload) -> CmdResult<TaskRef> {
-    core.content.import_pack(&payload.token, &payload.name).await.map_err(err)
+    core.content.import_pack(&payload.token, &payload.name, payload.accept_risk).await.map_err(err)
 }
 
 // --------------------------------------------------------------- groups --

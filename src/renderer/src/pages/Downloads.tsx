@@ -5,10 +5,12 @@ import { Link } from "react-router-dom";
 import {
   contentLabels,
   isDownloadActive,
+  needsReview,
   type DownloadStatus,
 } from "../../../shared/content";
 import { useDownloads } from "../hooks/useDownloads";
 import RestrictedDownloads from "../components/RestrictedDownloads";
+import SecurityReview from "../components/SecurityReview";
 
 const labels: Record<DownloadStatus, string> = {
   queued: "排隊中",
@@ -92,7 +94,7 @@ export default function Downloads(): React.JSX.Element {
                         : "cyan"
                 }
               >
-                {labels[task.status]}
+                {needsReview(task) ? "等待確認" : labels[task.status]}
               </Tag>
             </header>
             <p className="download-message" aria-live="polite">
@@ -122,7 +124,11 @@ export default function Downloads(): React.JSX.Element {
             {task.currentFile && (
               <p className="download-current-file">{task.currentFile}</p>
             )}
-            {task.status === "waiting" && <RestrictedDownloads task={task} />}
+            {needsReview(task) ? (
+              <SecurityReview task={task} />
+            ) : (
+              task.status === "waiting" && <RestrictedDownloads task={task} />
+            )}
             <footer>
               <span>{task.directory ?? "等待建立下載資料夾"}</span>
               <div className="download-actions">

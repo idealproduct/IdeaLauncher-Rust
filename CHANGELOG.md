@@ -1,5 +1,13 @@
 # IdeaLauncher Release Notes
 
+## Unreleased
+
+- **Modpack safety check**: importing a modpack compares its jars with
+  published malware signatures (fractureiser, Stargazers fake mods) and lists
+  files that are not on CurseForge or Modrinth. Downloaded files are checked
+  again before they are installed, and the install waits for a decision when
+  something looks wrong. A clean result is not a guarantee.
+
 ## 1.0.5 - 2026-12-20
 
 - **Data location**: Settings has a new "資料位置" tab. Move the launcher's

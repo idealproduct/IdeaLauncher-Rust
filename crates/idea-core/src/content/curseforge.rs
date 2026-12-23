@@ -234,6 +234,29 @@ impl CurseForgeClient {
         })
     }
 
+    /// Which of these file fingerprints CurseForge knows as published files.
+    pub async fn known_fingerprints(&self, fingerprints: &[u32]) -> Result<std::collections::HashSet<u32>> {
+        #[derive(Deserialize)]
+        #[serde(rename_all = "camelCase")]
+        struct Matches {
+            exact_fingerprints: Vec<u32>,
+        }
+        if self.key.is_empty() {
+            bail!("CurseForge 連線尚未設定（缺少主程序 API Key）");
+        }
+        let result: Envelope<Matches> = crate::http::no_redirect_client()
+            .post(format!("{API}fingerprints/432"))
+            .header("x-api-key", &self.key)
+            .timeout(RETRY.timeout)
+            .json(&serde_json::json!({ "fingerprints": fingerprints }))
+            .send()
+            .await?
+            .error_for_status()?
+            .json()
+            .await?;
+        Ok(result.data.exact_fingerprints.into_iter().collect())
+    }
+
     fn summary(project: RawProject) -> Result<ContentProject> {
         let kind = project.class_id.and_then(ContentKind::from_class_id);
         let Some(kind) = kind.filter(|_| project.game_id == 432) else {

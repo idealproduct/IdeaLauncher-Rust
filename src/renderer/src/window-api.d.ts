@@ -104,6 +104,7 @@ declare global {
       onLogsChanged(callback: (entries: LauncherLog[]) => void): () => void;
       getDownloads(): Promise<DownloadTask[]>;
       cancelDownload(id: string): Promise<void>;
+      acceptDownloadRisk(id: string): Promise<void>;
       setDownloadConcurrency(value: number): Promise<{
         directory: string;
         concurrency: number;
@@ -172,6 +173,7 @@ declare global {
       importPack(payload: {
         token: string;
         name: string;
+        acceptRisk?: boolean;
       }): Promise<{ taskId: string }>;
       loginMicrosoft(): Promise<unknown>;
       getAccounts(): Promise<AccountSummary[]>;

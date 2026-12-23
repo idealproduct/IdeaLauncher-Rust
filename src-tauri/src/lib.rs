@@ -145,6 +145,7 @@ pub fn run() {
             commands::content_remove,
             commands::content_updates,
             commands::content_prepare_pack,
+            commands::downloads_accept_security,
             commands::content_discard_pack,
             commands::content_import_pack,
             commands::groups_list,

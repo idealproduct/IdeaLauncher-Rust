@@ -190,6 +190,9 @@ pub struct DownloadTask {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub directory: Option<String>,
     pub restricted_files: Vec<RestrictedDownload>,
+    /// Downloaded files that need the user's decision before installing.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub security_findings: Vec<super::security::SecurityFinding>,
     pub cancelable: bool,
 }
 
@@ -212,6 +215,7 @@ pub struct PackPreview {
     pub loader_version: Option<String>,
     pub file_count: usize,
     pub needs_api_key: bool,
+    pub security: super::security::PackSecurity,
 }
 
 /// Instance subset used for compatibility checks.

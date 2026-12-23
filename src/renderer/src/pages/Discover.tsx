@@ -36,6 +36,7 @@ import {
   type InstanceSummary,
 } from "../../../shared/launcher";
 import { useProcessStates } from "../hooks/useProcessStates";
+import PackSecurity from "../components/PackSecurity";
 
 const errorText = (error: unknown): string =>
   error instanceof Error
@@ -68,6 +69,7 @@ export default function Discover(): React.JSX.Element {
   const [instancesError, setInstancesError] = useState("");
   const [instanceId, setInstanceId] = useState<string>();
   const [preview, setPreview] = useState<PackPreview>();
+  const [riskAccepted, setRiskAccepted] = useState(false);
   const [packName, setPackName] = useState("");
   const [preparing, setPreparing] = useState(false);
   const [installing, setInstalling] = useState(false);
@@ -188,6 +190,7 @@ export default function Discover(): React.JSX.Element {
       const value = await window.api.preparePack();
       if (value) {
         setPreview(value);
+        setRiskAccepted(false);
         setPackName(value.name);
         setSelectedProject(undefined);
       }
@@ -235,6 +238,7 @@ export default function Discover(): React.JSX.Element {
       await window.api.importPack({
         token: preview.token,
         name: packName.trim(),
+        acceptRisk: riskAccepted,
       });
       notifyQueued();
       setPreview(undefined);
@@ -571,11 +575,17 @@ export default function Discover(): React.JSX.Element {
             setPreview(undefined);
           }
         }}
-        okText="建立並安裝"
+        okText={
+          preview?.security.findings.length ? "仍要安裝" : "建立並安裝"
+        }
         cancelText="取消"
         confirmLoading={busy}
         okButtonProps={{
-          disabled: !packName.trim() || (!!preview?.needsApiKey && !configured),
+          danger: !!preview?.security.findings.length,
+          disabled:
+            !packName.trim() ||
+            (!!preview?.needsApiKey && !configured) ||
+            (!!preview?.security.findings.length && !riskAccepted),
         }}
         onOk={() => void importPack()}
       >
@@ -601,6 +611,12 @@ export default function Discover(): React.JSX.Element {
               </p>
               <p>{preview.fileCount} 個下載項目，另含包內覆寫檔案</p>
             </div>
+            <PackSecurity
+              security={preview.security}
+              accepted={riskAccepted}
+              disabled={busy}
+              onAccept={setRiskAccepted}
+            />
             <Alert
               showIcon
               type="info"

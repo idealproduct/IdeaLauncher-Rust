@@ -1,8 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { Button, Modal } from "antd";
 import { useNavigate } from "react-router-dom";
-import type { DownloadTask } from "../../../shared/content";
+import { needsReview, type DownloadTask } from "../../../shared/content";
 import RestrictedDownloads from "./RestrictedDownloads";
+import SecurityReview from "./SecurityReview";
+
+/** Identifies what a waiting task currently asks for. */
+const request = (task: DownloadTask): string =>
+  needsReview(task)
+    ? `${task.id}:review`
+    : `${task.id}:${task.restrictedFiles.map((file) => file.fileId).join(",")}`;
 
 export default function DownloadPrompt({
   tasks,
@@ -20,20 +27,20 @@ export default function DownloadPrompt({
     const next = tasks.find(
       (task) =>
         task.status === "waiting" &&
-        !seen.current.has(
-          `${task.id}:${task.restrictedFiles.map((file) => file.fileId).join(",")}`,
-        ),
+        !seen.current.has(request(task)),
     );
     if (next) {
-      seen.current.add(
-        `${next.id}:${next.restrictedFiles.map((file) => file.fileId).join(",")}`,
-      );
+      seen.current.add(request(next));
       setTaskId(next.id);
     }
   }, [tasks, task]);
   return (
     <Modal
-      title="一次下載受限檔案"
+      title={
+        task && needsReview(task)
+          ? `「${task.name}」的安全檢查`
+          : "一次下載受限檔案"
+      }
       open={!!task}
       width={740}
       onCancel={() => setTaskId(undefined)}
@@ -51,12 +58,15 @@ export default function DownloadPrompt({
         </>
       }
     >
-      {task && (
-        <RestrictedDownloads
-          task={task}
-          onOpened={() => setTaskId(undefined)}
-        />
-      )}
+      {task &&
+        (needsReview(task) ? (
+          <SecurityReview task={task} />
+        ) : (
+          <RestrictedDownloads
+            task={task}
+            onOpened={() => setTaskId(undefined)}
+          />
+        ))}
     </Modal>
   );
 }

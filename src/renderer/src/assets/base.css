@@ -259,3 +259,10 @@ html, body, #root { width: 100%; height: 100%; overflow: hidden; }
 .home-servers-empty { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; color: #98b0bc; font-size: 12px; padding: 16px; border: 1px dashed #304651; border-radius: 14px; }
 .home-servers-empty a { color: #7edac6; }
 @container (max-width: 600px) { .server-card { flex-wrap: wrap; } .server-card-meta { flex-direction: row; width: 100%; justify-content: space-between; align-items: center; } }
+
+/* Modpack safety check */
+.pack-security { display: grid; gap: 12px; margin: 18px 0; }
+.security-list { display: grid; gap: 10px; max-height: 240px; margin: 0; padding: 0; overflow: auto; list-style: none; }
+.security-list strong { margin-right: 8px; font-size: 13px; overflow-wrap: anywhere; }
+.security-list p { margin-top: 4px; font-size: 12px; overflow-wrap: anywhere; opacity: .8; }
+.ant-alert-description .security-list { margin-top: 10px; }

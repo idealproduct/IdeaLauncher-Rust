@@ -101,6 +101,7 @@ const api: Window["api"] = {
   onInstanceLog: (cb) => subscribe("instance-log", cb),
 
   getDownloads: () => call("downloads_list"),
+  acceptDownloadRisk: (id) => call("downloads_accept_security", { id }),
   cancelDownload: (id) => call("downloads_cancel", { id }),
   setDownloadConcurrency: (value) =>
     call("downloads_set_concurrency", { value }),

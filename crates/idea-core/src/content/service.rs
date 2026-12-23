@@ -5,7 +5,8 @@
 use super::curseforge::CurseForgeClient;
 use super::installer::*;
 use super::pack::{inspect_pack_archive, safe_relative_path, PackPlan};
-use super::queue::{DownloadQueue, JobContext, WorkFn};
+use super::queue::{AwaitingSecurityReview, DownloadQueue, JobContext, WorkFn};
+use super::security::{scan_directory, scan_pack_overrides, summarize, FileScan};
 use super::settings::{DownloadSettings, DownloadSettingsStore};
 use super::types::*;
 use crate::events::{emit, names, SharedSink};
@@ -16,8 +17,9 @@ use anyhow::{anyhow, bail, Result};
 use futures::future::BoxFuture;
 use futures::FutureExt;
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 use tokio_util::sync::CancellationToken;
@@ -35,6 +37,10 @@ struct WorkState {
     files: Option<Vec<InstallFile>>,
     archive: Option<PathBuf>,
     plan: Option<PackPlan>,
+    /// SHA-256 of files whose findings the user already accepted.
+    accepted: HashSet<String>,
+    /// The staging folder is complete and its findings were shown.
+    reviewed: bool,
     base_bytes: u64,
     base_files: u64,
 }
@@ -46,6 +52,7 @@ struct Preview {
     path: PathBuf,
     directory: PathBuf,
     plan: PackPlan,
+    flagged: HashSet<String>,
     created: Instant,
 }
 
@@ -324,7 +331,7 @@ impl ContentService {
         })?;
         Self::require_files(&state, &ctx)?;
         let staging = directory.join(".pack-staging");
-        let result = async {
+        let result: Result<Option<String>> = async {
             let this = self.clone();
             let fetch_state = state.clone();
             let fetch: FetchFile = Arc::new(move |item, mut progress| {
@@ -332,19 +339,23 @@ impl ContentService {
                 let state = fetch_state.clone();
                 async move { this.fetch_artifact(&state, &item, move |r| progress(r)).await }.boxed()
             });
-            populate_pack(
-                &archive,
-                &plan,
-                &staging,
-                PopulateOptions {
-                    concurrency,
-                    cancel: ctx.cancel.clone(),
-                    curse_files: files.clone(),
-                    on_bytes: Self::byte_reporter(&state, &ctx),
-                    fetch_file: fetch,
-                },
-            )
-            .await?;
+            let reviewed = state.lock().unwrap().reviewed;
+            if !reviewed {
+                populate_pack(
+                    &archive,
+                    &plan,
+                    &staging,
+                    PopulateOptions {
+                        concurrency,
+                        cancel: ctx.cancel.clone(),
+                        curse_files: files.clone(),
+                        on_bytes: Self::byte_reporter(&state, &ctx),
+                        fetch_file: fetch,
+                    },
+                )
+                .await?;
+                self.review_staging(&state, &ctx, &staging).await?;
+            }
             ctx.update(|t| {
                 t.status = DownloadStatus::Installing;
                 t.message = "安裝 Minecraft 與指定載入器…".into();
@@ -396,8 +407,47 @@ impl ContentService {
             Ok(Some(record.id))
         }
         .await;
-        let _ = tokio::fs::remove_dir_all(&staging).await;
+        // While the user decides, the checked files stay exactly as they are.
+        if !matches!(&result, Err(e) if e.is::<AwaitingSecurityReview>()) {
+            let _ = tokio::fs::remove_dir_all(&staging).await;
+        }
         result
+    }
+
+    /// Checks everything about to be installed and pauses the job when
+    /// something looks like malware.
+    async fn review_staging(&self, state: &State, ctx: &JobContext, staging: &Path) -> Result<()> {
+        ctx.update(|t| {
+            t.message = "檢查檔案安全性…".into();
+            t.current_file = None;
+        })?;
+        let stop = Arc::new(AtomicBool::new(false));
+        let (root, flag) = (staging.to_path_buf(), stop.clone());
+        let work = tokio::task::spawn_blocking(move || scan_directory(&root, &flag));
+        tokio::pin!(work);
+        let scans: Vec<FileScan> = tokio::select! {
+            scans = &mut work => scans??,
+            _ = ctx.cancel.cancelled() => {
+                stop.store(true, Ordering::Relaxed);
+                // Wait for the readers so that the folder can be deleted.
+                let _ = work.await;
+                return ctx.check();
+            }
+        };
+        for scan in scans.iter().filter(|s| s.incomplete) {
+            self.logs.write(&format!("安全檢查無法完整讀取：{}", scan.path), "安全檢查", LogLevel::Warn, Some(&ctx.id));
+        }
+        let accepted = state.lock().unwrap().accepted.clone();
+        let findings: Vec<_> =
+            scans.into_iter().flat_map(|s| s.findings).filter(|f| !accepted.contains(&f.sha256)).collect();
+        if findings.is_empty() {
+            return Ok(());
+        }
+        for f in &findings {
+            self.logs.write(&format!("{}：{}", f.path, f.reason), "安全檢查", LogLevel::Warn, Some(&ctx.id));
+        }
+        state.lock().unwrap().reviewed = true;
+        ctx.require_review(findings)
     }
 
     async fn enqueue(
@@ -489,6 +539,11 @@ impl ContentService {
 
     pub async fn cancel(&self, id: &str) -> Result<()> {
         self.queue.cancel(id).await
+    }
+
+    /// Installs despite the findings the task is waiting on.
+    pub fn accept_security(&self, id: &str) -> Result<()> {
+        self.queue.accept_review(id)
     }
 
     pub async fn download_settings(&self) -> Result<DownloadSettings> {
@@ -916,18 +971,25 @@ impl ContentService {
         let result = async {
             tokio::fs::copy(selected, &path).await?;
             let p = path.clone();
-            let plan = tokio::task::spawn_blocking(move || inspect_pack_archive(&p)).await??;
-            Ok::<_, anyhow::Error>(plan)
+            let (plan, scans) = tokio::task::spawn_blocking(move || {
+                let plan = inspect_pack_archive(&p)?;
+                let scans = scan_pack_overrides(&p, &plan)?;
+                Ok::<_, anyhow::Error>((plan, scans))
+            })
+            .await??;
+            let security = summarize(scans, &plan, &self.client).await;
+            Ok::<_, anyhow::Error>((plan, security))
         }
         .await;
-        let plan = match result {
-            Ok(plan) => plan,
+        let (plan, security) = match result {
+            Ok(value) => value,
             Err(e) => {
                 let _ = tokio::fs::remove_dir_all(&directory).await;
                 return Err(e);
             }
         };
         let token = uuid::Uuid::new_v4().to_string();
+        let flagged = security.findings.iter().map(|f| f.sha256.clone()).collect();
         let preview = PackPreview {
             token: token.clone(),
             name: plan.name.clone(),
@@ -937,8 +999,9 @@ impl ContentService {
             loader_version: plan.loader_version.clone(),
             file_count: plan.file_count,
             needs_api_key: plan.needs_api_key,
+            security,
         };
-        self.previews.lock().unwrap().insert(token, Preview { path, directory, plan, created: Instant::now() });
+        self.previews.lock().unwrap().insert(token, Preview { path, directory, plan, flagged, created: Instant::now() });
         Ok(preview)
     }
 
@@ -946,15 +1009,19 @@ impl ContentService {
         self.clean_preview(token).await;
     }
 
-    pub async fn import_pack(&self, token: &str, name: &str) -> Result<TaskRef> {
-        let (path, directory, plan) = {
+    /// `accept_risk` confirms that the user saw the findings of the preview.
+    pub async fn import_pack(&self, token: &str, name: &str, accept_risk: bool) -> Result<TaskRef> {
+        let (path, directory, plan, flagged) = {
             let previews = self.previews.lock().unwrap();
             let p = previews
                 .get(token)
                 .filter(|p| p.created.elapsed() <= PREVIEW_TTL)
                 .ok_or_else(|| anyhow!("匯入預覽已過期"))?;
-            (p.path.clone(), p.directory.clone(), p.plan.clone())
+            (p.path.clone(), p.directory.clone(), p.plan.clone(), p.flagged.clone())
         };
+        if !flagged.is_empty() && !accept_risk {
+            bail!("此模組包含有可疑檔案，請先確認風險");
+        }
         let trimmed = name.trim().to_string();
         if trimmed.is_empty() || name.chars().count() > 120 {
             bail!("請輸入 1–120 字的實例名稱");
@@ -962,8 +1029,8 @@ impl ContentService {
         let this = self.clone();
         let preview_dir = directory.clone();
         let run: RunFn = Arc::new(move |state, ctx| {
-            let (this, path, plan, name, preview_dir) =
-                (this.clone(), path.clone(), plan.clone(), trimmed.clone(), preview_dir.clone());
+            let (this, path, plan, name, preview_dir, flagged) =
+                (this.clone(), path.clone(), plan.clone(), trimmed.clone(), preview_dir.clone(), flagged.clone());
             async move {
                 let directory = Self::allocate(&state, &ctx).await?;
                 let missing = state.lock().unwrap().archive.is_none();
@@ -974,6 +1041,7 @@ impl ContentService {
                         let mut s = state.lock().unwrap();
                         s.archive = Some(archive);
                         s.plan = Some(plan);
+                        s.accepted = flagged;
                     }
                     let _ = tokio::fs::remove_dir_all(&preview_dir).await;
                 }
@@ -1138,4 +1206,82 @@ impl ContentService {
 async fn project_icon(url: &str, cancel: &CancellationToken) -> Result<Option<String>> {
     let data = super::curseforge::download_content(url, &[], crate::images::MAX_ICON_BYTES as u64, |_, _| {}, Some(cancel)).await?;
     Ok(crate::images::image_data_url(&data))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::pack::tests::make_zip;
+    use super::super::security::tests::{class, hidden, jar};
+    use super::*;
+
+    const MANIFEST: &[u8] = br#"{"manifestType":"minecraftModpack","manifestVersion":1,"name":"P","minecraft":{"version":"1.20.1","modLoaders":[]},"files":[]}"#;
+
+    async fn wait_for(service: &ContentService, id: &str, status: DownloadStatus) -> DownloadTask {
+        for _ in 0..500 {
+            let task = service.queue.get(id).unwrap();
+            if task.status == status {
+                return task;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+        panic!("timeout waiting for {status:?}: {:?}", service.queue.get(id).unwrap());
+    }
+
+    /// A pack installed from the Discover page has no preview, so its files are
+    /// checked after the download and the job waits for the user.
+    #[tokio::test]
+    async fn pauses_before_installing_flagged_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = crate::paths::LauncherPaths::new(dir.path().join("data"), dir.path().join("downloads"));
+        let mut core = crate::core::Core::new(paths, Arc::new(crate::events::NullSink));
+        core.content.client = CurseForgeClient::new(String::new());
+        let service = core.content;
+        let archive = dir.path().join("pack.zip");
+        let bad = jar(&[("Main.class", &class(&hidden("85.217.144.130")))]);
+        let good = jar(&[("Main.class", &class(b"fine"))]);
+        make_zip(&archive, &[("manifest.json", MANIFEST), ("overrides/mods/bad.jar", &bad), ("overrides/mods/ok.jar", &good)]);
+
+        let this = service.clone();
+        let run: RunFn = Arc::new(move |state, ctx| {
+            let (this, archive) = (this.clone(), archive.clone());
+            async move {
+                state.lock().unwrap().archive = Some(archive);
+                this.run_pack(state, ctx, "P".into()).await
+            }
+            .boxed()
+        });
+        let id = service.enqueue("P", TaskKind::Modpack, run, None).await.unwrap().task_id;
+        let task = wait_for(&service, &id, DownloadStatus::Waiting).await;
+        let paths: Vec<_> = task.security_findings.iter().map(|f| f.path.as_str()).collect();
+        assert_eq!(paths, ["mods/bad.jar"]);
+        let directory = PathBuf::from(task.directory.unwrap());
+        assert!(directory.join(".pack-staging/mods/bad.jar").exists());
+        assert!(core.instances.list().await.is_empty());
+
+        service.cancel(&id).await.unwrap();
+        wait_for(&service, &id, DownloadStatus::Canceled).await;
+        assert!(!directory.exists());
+        assert!(service.accept_security(&id).is_err());
+    }
+
+    #[tokio::test]
+    async fn import_needs_confirmation_for_flagged_packs() {
+        let dir = tempfile::tempdir().unwrap();
+        let paths = crate::paths::LauncherPaths::new(dir.path().join("data"), dir.path().join("downloads"));
+        let service = crate::core::Core::new(paths, Arc::new(crate::events::NullSink)).content;
+        let archive = dir.path().join("pack.zip");
+        make_zip(&archive, &[("manifest.json", MANIFEST)]);
+        let preview = |flagged: HashSet<String>| Preview {
+            path: archive.clone(),
+            directory: dir.path().join("preview"),
+            plan: inspect_pack_archive(&archive).unwrap(),
+            flagged,
+            created: Instant::now(),
+        };
+        service.previews.lock().unwrap().insert("t".into(), preview(HashSet::from(["hash".into()])));
+        let error = service.import_pack("t", "P", false).await.unwrap_err();
+        assert!(error.to_string().contains("確認風險"));
+        // The preview survives, so the user can still confirm or discard it.
+        assert!(service.previews.lock().unwrap().contains_key("t"));
+    }
 }

@@ -1,6 +1,7 @@
 //! Background download queue (port of `DownloadQueue.ts`).
 //! Runs one job at a time; a job waiting for manual files releases the queue.
 
+use super::security::SecurityFinding;
 use super::types::{DownloadStatus, DownloadTask, RestrictedDownload, TaskKind};
 use anyhow::{anyhow, bail, Result};
 use futures::future::BoxFuture;
@@ -10,6 +11,11 @@ use tokio_util::sync::CancellationToken;
 #[derive(Debug, thiserror::Error)]
 #[error("等待手動下載檔案")]
 pub struct AwaitingDownloadFiles;
+
+/// Pauses a job until the user has looked at its security findings.
+#[derive(Debug, thiserror::Error)]
+#[error("等待確認安全檢查結果")]
+pub struct AwaitingSecurityReview;
 
 pub type WorkFn = Arc<dyn Fn(JobContext) -> BoxFuture<'static, Result<Option<String>>> + Send + Sync>;
 pub type CleanupFn = Box<dyn FnOnce() -> BoxFuture<'static, Result<()>> + Send>;
@@ -62,6 +68,17 @@ impl JobContext {
             return Err(AwaitingDownloadFiles.into());
         }
         Ok(())
+    }
+    pub fn require_review(&self, findings: Vec<SecurityFinding>) -> Result<()> {
+        self.check()?;
+        let files: std::collections::HashSet<&String> = findings.iter().map(|f| &f.path).collect();
+        let message = format!("安全檢查發現 {} 個可疑檔案，尚未安裝，請確認是否繼續", files.len());
+        self.queue.update(&self.id, |t| {
+            t.message = message;
+            t.current_file = None;
+            t.security_findings = findings;
+        })?;
+        Err(AwaitingSecurityReview.into())
     }
 }
 
@@ -119,6 +136,7 @@ impl DownloadQueue {
                     instance_id: None,
                     directory: None,
                     restricted_files: vec![],
+                    security_findings: vec![],
                     cancelable: true,
                 },
                 cancel: CancellationToken::new(),
@@ -143,6 +161,21 @@ impl DownloadQueue {
             entry.task.percent = entry.task.percent.clamp(0.0, 100.0);
         }
         self.publish();
+        Ok(())
+    }
+
+    /// Continues a job whose security findings the user accepted.
+    pub fn accept_review(&self, id: &str) -> Result<()> {
+        let task = self.get(id)?;
+        if task.status != DownloadStatus::Waiting || task.security_findings.is_empty() {
+            bail!("此項目目前不需要確認");
+        }
+        self.update(id, |t| {
+            t.security_findings.clear();
+            t.status = DownloadStatus::Queued;
+            t.message = "已確認，等待接續安裝".into();
+        })?;
+        self.spawn_drain();
         Ok(())
     }
 
@@ -232,7 +265,7 @@ impl DownloadQueue {
             });
             let result = work(ctx).await;
             let canceled = cancel.is_cancelled();
-            let paused = !canceled && matches!(&result, Err(e) if e.downcast_ref::<AwaitingDownloadFiles>().is_some());
+            let paused = !canceled && matches!(&result, Err(e) if e.is::<AwaitingDownloadFiles>() || e.is::<AwaitingSecurityReview>());
             if paused {
                 let _ = self.update(&id, |t| t.status = DownloadStatus::Waiting);
                 continue;
@@ -364,6 +397,42 @@ mod tests {
         q.resume(&id).unwrap();
         wait_for(&q, &id, DownloadStatus::Complete).await;
         assert_eq!(*attempts.lock().unwrap(), 2);
+    }
+
+    #[tokio::test]
+    async fn waits_for_security_review() {
+        let q = queue();
+        let id = {
+            let accepted = Arc::new(Mutex::new(false));
+            q.enqueue(
+                "s",
+                TaskKind::Modpack,
+                Arc::new(move |ctx: JobContext| {
+                    let accepted = accepted.clone();
+                    async move {
+                        if !std::mem::replace(&mut *accepted.lock().unwrap(), true) {
+                            ctx.require_review(vec![SecurityFinding {
+                                path: "mods/a.jar".into(),
+                                severity: super::super::security::Severity::Known,
+                                reason: "x".into(),
+                                location: None,
+                                sha256: "h".into(),
+                            }])?;
+                        }
+                        Ok(None)
+                    }
+                    .boxed()
+                }),
+                None,
+            )
+            .unwrap()
+        };
+        let task = wait_for(&q, &id, DownloadStatus::Waiting).await;
+        assert_eq!(task.security_findings.len(), 1);
+        q.accept_review(&id).unwrap();
+        let task = wait_for(&q, &id, DownloadStatus::Complete).await;
+        assert!(task.security_findings.is_empty());
+        assert!(q.accept_review(&id).is_err());
     }
 
     #[tokio::test]

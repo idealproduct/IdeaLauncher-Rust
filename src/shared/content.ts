@@ -109,10 +109,36 @@ export interface DownloadTask {
   instanceId?: string;
   directory?: string;
   restrictedFiles: RestrictedDownload[];
+  securityFindings?: SecurityFinding[];
   cancelable?: boolean;
 }
 export function isDownloadActive(task: DownloadTask): boolean {
   return !["complete", "failed", "canceled"].includes(task.status);
+}
+/** Paused until the user decides about suspicious files. */
+export function needsReview(task: DownloadTask): boolean {
+  return task.status === "waiting" && !!task.securityFindings?.length;
+}
+export interface SecurityFinding {
+  path: string;
+  severity: "known" | "suspicious";
+  reason: string;
+  location?: string;
+  sha256: string;
+}
+export interface UnofficialFile {
+  path: string;
+  /** unlisted: on neither platform; external: another website; unknown: could not ask. */
+  origin: "unlisted" | "external" | "unknown";
+  executable: boolean;
+  host?: string;
+}
+export interface PackSecurity {
+  findings: SecurityFinding[];
+  unofficial: UnofficialFile[];
+  listedFiles: number;
+  scannedFiles: number;
+  incomplete: string[];
 }
 export interface PackPreview {
   token: string;
@@ -123,6 +149,7 @@ export interface PackPreview {
   loaderVersion?: string;
   fileCount: number;
   needsApiKey: boolean;
+  security: PackSecurity;
 }
 
 export function isFileCompatible(
